@@ -1,4 +1,8 @@
+import 'dart:math';
+
 import '../domain/account.dart';
+import '../domain/admin.dart';
+import '../domain/chat.dart';
 import '../domain/ride.dart';
 import 'api_client.dart';
 
@@ -39,6 +43,22 @@ extension CarpApi on ApiClient {
 
   Future<Ride> cancelRide(int id) async => _ride(await post('/rides/$id/cancel'));
 
+  // The chat with the booking agent
+  Future<Chat> chat() async {
+    final answer = await get('/ai/messages');
+    return Chat(isAvailable: answer['available'] as bool, messages: _messages(answer));
+  }
+
+  /// Sends a message and returns it together with the answer. The AI may need a while.
+  Future<List<ChatMessage>> sendChat(String text, String requestKey) async => _messages(await post(
+        '/ai/messages',
+        body: {'text': text, 'requestKey': requestKey},
+        timeout: const Duration(seconds: 60),
+      ));
+
+  /// Starts an empty chat. The booked rides stay.
+  Future<void> newChat() => delete('/ai/messages');
+
   // For drivers
   Future<List<Ride>> openRequests() async => _rides(await get('/driver/requests'), 'requests');
 
@@ -47,9 +67,33 @@ extension CarpApi on ApiClient {
   Future<Ride> startRide(int id) async => _ride(await post('/rides/$id/start'));
 
   Future<Ride> completeRide(int id) async => _ride(await post('/rides/$id/complete'));
+
+  // For the admin
+  Future<AdminSummary> adminSummary() async => AdminSummary.fromJson(await get('/admin/summary'));
+
+  Future<Newest<Ride>> allRides({RideStatus? status, required int limit}) async {
+    final answer = await get('/admin/rides', query: {'status': ?status?.name, 'limit': '$limit'});
+    return (total: answer['total'] as int, items: _rides(answer, 'rides'));
+  }
+
+  Future<Newest<Member>> allUsers({Role? role, required int limit}) async {
+    final answer = await get('/admin/users', query: {'role': ?role?.name, 'limit': '$limit'});
+    final users = [for (final user in answer['users'] as List<dynamic>) Member.fromJson(user as Map<String, dynamic>)];
+    return (total: answer['total'] as int, items: users);
+  }
 }
 
 Ride _ride(Map<String, dynamic> answer) => Ride.fromJson(answer['ride'] as Map<String, dynamic>);
 
 List<Ride> _rides(Map<String, dynamic> answer, String name) =>
     [for (final ride in answer[name] as List<dynamic>) Ride.fromJson(ride as Map<String, dynamic>)];
+
+List<ChatMessage> _messages(Map<String, dynamic> answer) =>
+    [for (final message in answer['messages'] as List<dynamic>) ChatMessage.fromJson(message as Map<String, dynamic>)];
+
+/// Goes along with every booking and chat message. If the connection drops and
+/// the same thing is sent again with the same key, there is still only one ride.
+String newRequestKey() {
+  final random = Random.secure();
+  return [for (var i = 0; i < 16; i++) random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+}

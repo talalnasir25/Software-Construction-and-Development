@@ -7,48 +7,35 @@ import '../../theme/app_theme.dart';
 import '../app_state.dart';
 import 'common.dart';
 
-/// Loads data from the backend and shows loading, error or content.
-///
-/// It loads again when the user pulls the page down, when a ride changes in
-/// this app, when the user comes back to the page, and every few seconds if
-/// [every] is set. A hidden page does nothing, which saves battery and data.
-class DataBuilder<T> extends StatefulWidget {
-  const DataBuilder({super.key, required this.load, required this.builder, this.every});
-
-  final Future<T> Function(ApiClient api) load;
-  final Widget Function(BuildContext context, T data) builder;
-  final Duration? every;
-
-  @override
-  State<DataBuilder<T>> createState() => _DataBuilderState<T>();
-}
-
-class _DataBuilderState<T> extends State<DataBuilder<T>> {
-  late final AppState _app;
+/// Calls [reload] when the page appears, when a ride changes in this app, when
+/// the user comes back from another app, and every few seconds if [reloadEvery]
+/// is set. A hidden page does nothing, which saves battery and data.
+mixin AutoReload<W extends StatefulWidget> on State<W> {
+  late final AppState app;
   late final AppLifecycleListener _lifecycle;
   Timer? _timer;
+  bool _isVisible = false;
+  bool _isInFront = true; // false while another app is open
 
-  T? _data;
-  ApiException? _error;
-  int _request = 0;
-  bool _visible = false;
-  bool _inFront = true; // false while another app is open
+  Duration? get reloadEvery => null;
+
+  Future<void> reload();
 
   @override
   void initState() {
     super.initState();
-    _app = AppScope.read(context);
-    _app.changes.addListener(_load);
+    app = AppScope.read(context);
+    app.changes.addListener(reload);
     _lifecycle = AppLifecycleListener(
-      onHide: () => _inFront = false,
+      onHide: () => _isInFront = false,
       onShow: () {
-        _inFront = true;
-        if (_visible) _load();
+        _isInFront = true;
+        if (_isVisible) reload();
       },
     );
-    if (widget.every != null) {
-      _timer = Timer.periodic(widget.every!, (_) {
-        if (_visible && _inFront) _load();
+    if (reloadEvery case final every?) {
+      _timer = Timer.periodic(every, (_) {
+        if (_isVisible && _isInFront) reload();
       });
     }
   }
@@ -57,25 +44,57 @@ class _DataBuilderState<T> extends State<DataBuilder<T>> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Hidden behind another tab, or behind another page?
-    final visible = TickerMode.valuesOf(context).enabled && (ModalRoute.isCurrentOf(context) ?? true);
-    if (visible && !_visible) _load();
-    _visible = visible;
+    final isVisible = TickerMode.valuesOf(context).enabled && (ModalRoute.isCurrentOf(context) ?? true);
+    if (isVisible && !_isVisible) reload();
+    _isVisible = isVisible;
   }
 
   @override
   void dispose() {
-    _app.changes.removeListener(_load);
+    app.changes.removeListener(reload);
     _lifecycle.dispose();
     _timer?.cancel();
     super.dispose();
   }
+}
 
-  Future<void> _load() async {
+/// Loads data from the backend and shows loading, error or content.
+/// The user can also pull the page down to load it again.
+class DataBuilder<T> extends StatefulWidget {
+  const DataBuilder({super.key, required this.load, required this.builder, this.every, this.reloadWhen});
+
+  final Future<T> Function(ApiClient api) load;
+  final Widget Function(BuildContext context, T data) builder;
+  final Duration? every;
+
+  /// Loads again when this value changes. The old data stays until then.
+  final Object? reloadWhen;
+
+  @override
+  State<DataBuilder<T>> createState() => _DataBuilderState<T>();
+}
+
+class _DataBuilderState<T> extends State<DataBuilder<T>> with AutoReload {
+  T? _data;
+  ApiException? _error;
+  int _request = 0;
+
+  @override
+  Duration? get reloadEvery => widget.every;
+
+  @override
+  void didUpdateWidget(DataBuilder<T> old) {
+    super.didUpdateWidget(old);
+    if (widget.reloadWhen != old.reloadWhen) reload();
+  }
+
+  @override
+  Future<void> reload() async {
     final request = ++_request; // a newer request makes older answers worthless
     T? data;
     ApiException? error;
     try {
-      data = await widget.load(_app.api);
+      data = await widget.load(app.api);
     } on ApiException catch (e) {
       error = e;
     }
@@ -95,20 +114,22 @@ class _DataBuilderState<T> extends State<DataBuilder<T>> {
         message: _error!.message,
         onRetry: () {
           setState(() => _error = null);
-          _load();
+          reload();
         },
       );
     }
+    // On the main screen, HomeShell already says that the PC can't be reached.
+    final isSaid = !app.isOnline.value && (ModalRoute.of(context)?.isFirst ?? false);
     return Column(children: [
-      if (_error != null) _OfflineBanner(_error!.message),
-      Expanded(child: RefreshIndicator(onRefresh: _load, child: widget.builder(context, data))),
+      if (_error != null && !isSaid) _OldDataBanner(_error!.message),
+      Expanded(child: RefreshIndicator(onRefresh: reload, child: widget.builder(context, data))),
     ]);
   }
 }
 
 /// Shown above old data when the newest request failed.
-class _OfflineBanner extends StatelessWidget {
-  const _OfflineBanner(this.message);
+class _OldDataBanner extends StatelessWidget {
+  const _OldDataBanner(this.message);
 
   final String message;
 

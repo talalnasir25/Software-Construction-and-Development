@@ -34,6 +34,9 @@ class ApiClient {
   /// Called when the backend no longer accepts the login token.
   void Function()? onLoginExpired;
 
+  /// Called after every request: did Carp's backend answer?
+  void Function(bool isOnline)? onConnection;
+
   Future<Map<String, dynamic>> get(String path, {Map<String, String>? query}) => _send('GET', path, query: query);
 
   Future<Map<String, dynamic>> post(String path, {Map<String, dynamic>? body, Duration? timeout}) =>
@@ -67,15 +70,19 @@ class ApiClient {
           .then(http.Response.fromStream)
           .timeout(timeout ?? const Duration(seconds: 15));
     } on TimeoutException {
+      onConnection?.call(false);
       throw const ApiException('The server is taking too long. Please try again.', code: 'TIMEOUT');
     } on Exception {
+      onConnection?.call(false);
       throw const ApiException("Can't reach the server. Is the PC on, and are you online?", code: 'OFFLINE');
     }
 
     final json = _decode(response);
+    final error = json?['error'];
+    final isOurs = response.statusCode < 400 ? json != null : error is Map<String, dynamic>;
+    onConnection?.call(isOurs);
     if (response.statusCode < 400 && json != null) return json;
 
-    final error = json?['error'];
     if (error is! Map<String, dynamic>) {
       // Not from our backend: usually the internet tunnel saying that the PC is gone.
       throw const ApiException("The server didn't answer correctly. Is start.cmd running on the PC?", code: 'OFFLINE');

@@ -147,12 +147,7 @@ class _Buttons extends StatelessWidget {
     final api = AppScope.read(context).api;
     final ride = details.ride;
     final button = switch ((role, ride.status)) {
-      (Role.rider, RideStatus.requested || RideStatus.accepted) => BusyButton(
-          label: 'Cancel ride',
-          icon: Icons.close,
-          outlined: true,
-          onPressed: () => _cancel(context),
-        ),
+      (Role.rider, RideStatus.requested || RideStatus.accepted) => CancelRideButton(ride),
       (Role.driver, RideStatus.accepted) => BusyButton(
           label: 'Start ride',
           icon: Icons.play_arrow,
@@ -178,17 +173,5 @@ class _Buttons extends StatelessWidget {
     final app = AppScope.read(context);
     await runAction(context, () => change(details.ride.id), success: success);
     app.ridesChanged(); // also after an error: the ride may look different by now
-  }
-
-  Future<void> _cancel(BuildContext context) async {
-    final fee = details.cancelFeeNow;
-    final sure = await confirmDialog(
-      context,
-      title: 'Cancel this ride?',
-      message: fee == 0 ? 'Cancelling is free.' : 'A driver has already accepted, so cancelling costs ${rs(fee)}.',
-      confirmLabel: 'Cancel ride',
-      cancelLabel: 'Keep ride',
-    );
-    if (sure && context.mounted) await _change(context, AppScope.read(context).api.cancelRide, 'Ride cancelled.');
   }
 }

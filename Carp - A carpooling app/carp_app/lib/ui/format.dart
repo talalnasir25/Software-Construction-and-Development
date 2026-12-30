@@ -15,12 +15,11 @@ DateTime fromIslamabadClock(DateTime clock) =>
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+/// "1,500"
+String withCommas(int number) => '$number'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+
 /// "Rs 1,500"
-String rs(int amount) {
-  final digits = amount.abs().toString();
-  final withCommas = digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-  return '${amount < 0 ? '-' : ''}Rs $withCommas';
-}
+String rs(int amount) => '${amount < 0 ? '-' : ''}Rs ${withCommas(amount.abs())}';
 
 /// "8:05 AM"
 String formatTime(DateTime moment) {

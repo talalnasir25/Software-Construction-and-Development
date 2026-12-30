@@ -15,7 +15,9 @@ class AppState extends ChangeNotifier {
       : api = api ?? ApiClient(),
         theme = theme ?? ThemeController() {
     this.theme.addListener(notifyListeners); // rebuild screens when the theme flips
-    this.api.onLoginExpired = _forgetUser;
+    this.api
+      ..onLoginExpired = _forgetUser
+      ..onConnection = _connectionChanged;
   }
 
   /// Reads what was saved on this phone: server address, login and theme.
@@ -47,6 +49,30 @@ class AppState extends ChangeNotifier {
   void ridesChanged() => changes.value++;
 
   // ------------------------------------------------------------- Connection
+
+  /// False while the PC can't be reached.
+  final isOnline = ValueNotifier<bool>(true);
+  bool _isTrying = false;
+
+  void _connectionChanged(bool online) {
+    if (online == isOnline.value) return;
+    isOnline.value = online;
+    if (online) {
+      ridesChanged(); // open pages load again
+    } else if (!_isTrying) {
+      unawaited(_tryAgain());
+    }
+  }
+
+  /// Asks every few seconds until the PC is back.
+  Future<void> _tryAgain() async {
+    _isTrying = true;
+    while (!isOnline.value) {
+      await Future<void>.delayed(const Duration(seconds: 5));
+      await _refresh();
+    }
+    _isTrying = false;
+  }
 
   /// Tries an address and saves it if Carp answers there. Returns the number of
   /// places in the database.

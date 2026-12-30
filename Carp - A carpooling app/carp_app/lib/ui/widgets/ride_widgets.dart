@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../data/carp_api.dart';
 import '../../domain/ride.dart';
 import '../../theme/app_theme.dart';
+import '../app_state.dart';
 import '../format.dart';
 import 'common.dart';
 
@@ -138,4 +140,39 @@ class RideCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Asks first, with the fee that counts at this moment, and then cancels.
+class CancelRideButton extends StatelessWidget {
+  const CancelRideButton(this.ride, {super.key});
+
+  final Ride ride;
+
+  Future<void> _cancel(BuildContext context) async {
+    final app = AppScope.read(context);
+    RideDetails? details;
+    final isLoaded = await runAction(context, () async => details = await app.api.rideDetails(ride.id));
+    if (!isLoaded || !context.mounted) return;
+
+    final fee = details!.cancelFeeNow;
+    final isSure = await confirmDialog(
+      context,
+      title: 'Cancel this ride?',
+      message: fee == 0 ? 'Cancelling is free.' : 'A driver has already accepted, so cancelling costs ${rs(fee)}.',
+      confirmLabel: 'Cancel ride',
+      cancelLabel: 'Keep ride',
+    );
+    if (!isSure || !context.mounted) return;
+
+    await runAction(context, () => app.api.cancelRide(ride.id), success: 'Ride cancelled.');
+    app.ridesChanged(); // also after an error: the ride may look different by now
+  }
+
+  @override
+  Widget build(BuildContext context) => BusyButton(
+        label: 'Cancel ride',
+        icon: Icons.close,
+        outlined: true,
+        onPressed: () => _cancel(context),
+      );
 }
