@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The app talks to the backend on the PC. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- No backups: a copied login token would not work on another phone. -->
     <application
-        android:label="carp_app"
+        android:label="Carp"
+        android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

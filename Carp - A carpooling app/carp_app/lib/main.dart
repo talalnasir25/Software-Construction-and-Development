@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 
+import 'data/api_client.dart';
 import 'data/in_memory_repository.dart';
+import 'data/server_settings.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 import 'ui/app_state.dart';
 import 'ui/screens/home_shell.dart';
 import 'ui/screens/login_screen.dart';
+import 'ui/screens/server_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final theme = await ThemeController.load(); // saved light/dark choice
-  // Swap InMemoryCarpRepository for an API-backed repository later.
-  final state = AppState(InMemoryCarpRepository(), theme: theme);
-  runApp(CarpApp(state: state));
+  final api = ApiClient(baseUrl: await ServerSettings.load());
+  runApp(CarpApp(state: AppState(InMemoryCarpRepository(), theme: theme, api: api)));
 }
 
 class CarpApp extends StatelessWidget {
@@ -40,13 +42,21 @@ class CarpApp extends StatelessWidget {
   }
 }
 
-/// Shows login or the main app depending on who is signed in.
-class _Root extends StatelessWidget {
+/// Shows the server screen at the first start, then login or the main app.
+class _Root extends StatefulWidget {
   const _Root();
+
+  @override
+  State<_Root> createState() => _RootState();
+}
+
+class _RootState extends State<_Root> {
+  late bool _needsServer = AppScope.read(context).api.baseUrl.isEmpty;
 
   @override
   Widget build(BuildContext context) {
     final user = AppScope.of(context).user;
+    if (_needsServer) return ServerScreen(onDone: () => setState(() => _needsServer = false));
     // No fade animation here: a fading-out home screen would rebuild with
     // user == null after logout and crash.
     return user == null ? const LoginScreen() : HomeShell(key: ValueKey(user.id));

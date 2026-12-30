@@ -4,6 +4,7 @@ import '../../domain/models.dart';
 import '../app_state.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'server_screen.dart';
 
 /// DEMO login: any email + password works.
 /// Real login will only accept "@isbstudent.comsats.edu.pk" emails
@@ -49,7 +50,15 @@ class _LoginScreenState extends State<LoginScreen> {
     final scheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(actions: const [ThemeToggleButton(), SizedBox(width: Gap.s)]),
+      appBar: AppBar(actions: [
+        IconButton(
+          tooltip: 'Server address',
+          icon: const Icon(Icons.dns_outlined),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerScreen())),
+        ),
+        const ThemeToggleButton(),
+        const SizedBox(width: Gap.s),
+      ]),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
