@@ -1,0 +1,5 @@
+# Keys and passwords stay on this PC
+.env
+
+node_modules/
+*.log
