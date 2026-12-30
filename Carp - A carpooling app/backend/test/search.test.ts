@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { identifyPlace, normalize, type SearchablePlace } from '../src/locations/search.ts';
+import { identifyPlace, isMentioned, normalize, placesIn, type SearchablePlace } from '../src/locations/search.ts';
 
 const file = join(import.meta.dirname, '..', 'db', 'seed', 'locations.json');
 const places: SearchablePlace[] = JSON.parse(readFileSync(file, 'utf8')).map((place: object, i: number) => ({ id: i + 1, ...place }));
@@ -80,4 +80,28 @@ test('unknown places are not found, with near ones for a missing sector', () => 
     assert.match(look(text), /^not_found: /, `${text} -> ${look(text)}`);
   }
   for (const text of ['g-111', 'g-99', 'phase 9']) assert.doesNotMatch(look(text), /^found: /, text);
+});
+
+/** The places that someone really said, as the AI agent checks it. */
+const said = (text: string) => places.filter((place) => isMentioned(place, text, places)).map((place) => place.name);
+
+test('only places that were really said count as said', () => {
+  assert.deepEqual(said('kal subah 8 baje g 11 se comsts jana hai'), ['G-11 Markaz', 'COMSATS University']);
+  assert.deepEqual(said('fasial masjid to bahria phase 7'), ['Faisal Mosque', 'Bahria Town Phase 7']);
+  // everyday words that look a little like a place: Tarlai Kalan, Shah Faisal Mosque, Bara Kahu, Parliament House
+  for (const text of ['kal sham 5 baje', 'kahan jana hai bhai, batao', 'from my house to a hotel', 'koi gari chahiye, saath log hain', 'bahria']) {
+    assert.deepEqual(said(text), [], text);
+  }
+});
+
+test('finds the places that a message names, in the right order', () => {
+  const cases: Record<string, string> = {
+    'kl subha 7 bjy faizabad say cmsats jana h': 'Faizabad, COMSATS University',
+    'COMSATS jana hai kal subah 9 baje, g 11 se pick kar lena': 'COMSATS University, G-11 Markaz',
+    'ride from Bahria Town to NUST tomorrow 8 am': 'bahria town, NUST',
+    'mujhe kal sham 5 baje comsats jana hai': 'COMSATS University',
+    'ride from home to COMSATS tomorrow 8 am': 'COMSATS University',
+    'book me a ride please': '',
+  };
+  for (const [text, names] of Object.entries(cases)) assert.equal(placesIn(text, places).join(', '), names, text);
 });

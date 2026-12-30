@@ -1,0 +1,435 @@
+// The tools of the booking agent. This is everything the AI can do: it never touches the
+// database itself, and every tool works only for the rider who is logged in.
+//
+// The AI may be wrong about anything, so each tool checks its input against the rider's
+// own words. If only the rider can solve a problem, the tool ends the turn with a question.
+// Facts for the rider, like a booking or a price, are written here and not by the AI.
+
+import { z } from 'zod';
+import { rules, vehicleTypes, type VehicleType } from '../config.ts';
+import { query } from '../db.ts';
+import { AppError } from '../errors.ts';
+import { faresFor } from '../fares/fares.ts';
+import { allPlaces } from '../locations/places.ts';
+import { identifyPlace, isMentioned, placesIn, type Place } from '../locations/search.ts';
+import { createRide, planTrip } from '../rides/booking.ts';
+import { findRide, ridesOf, type Ride } from '../rides/rides.ts';
+import { cancelFeeOf, cancelRide } from '../rides/status.ts';
+import type { User } from '../users/users.ts';
+import { cancelButton, clockText, phrases, rideText, type Language } from './phrases.ts';
+import type { ToolCall, ToolSpec } from './provider.ts';
+import { checkTime, fromIslamabadClock, islamabadClock, type TimeCheck } from './time-check.ts';
+import { asksForAnotherRide, asksForPrice, asksToCancel } from './words.ts';
+
+/** What the rider gets to see. */
+export interface Reply {
+  text: string;
+  choices: string[]; // quick answers, shown as buttons
+  rideId: number | null;
+}
+
+export interface ToolContext {
+  rider: User;
+  requestKey: string; // the same for the whole chat message, so one message books one ride at most
+  words: string[]; // what the rider wrote about this ride, oldest first
+  chat: string; // everything that was said in this chat
+  lastRideId: number | null; // the ride that was last booked in this chat
+  language: Language;
+  now: Date;
+}
+
+export interface ToolOutcome {
+  succeeded: boolean;
+  /** Goes back to the AI. */
+  result: object;
+  /** The backend already knows the right answer for the rider, so the AI is not asked again. */
+  reply?: Reply | undefined;
+  /** Buttons, in case the AI asks the rider now. */
+  choices?: string[] | undefined;
+}
+
+interface Tool {
+  spec: ToolSpec;
+  run(input: unknown, context: ToolContext): Promise<ToolOutcome>;
+}
+
+const failed = (error: string, hint: string, more: Partial<ToolOutcome> & { details?: object } = {}): ToolOutcome => ({
+  succeeded: false,
+  result: { error, hint, ...more.details },
+  reply: more.reply,
+  choices: more.choices,
+});
+
+const say = (context: ToolContext, phrase: Record<Language, string>, choices: string[] = [], rideId: number | null = null): Reply => ({
+  text: phrase[context.language],
+  choices,
+  rideId,
+});
+
+const newestWords = ({ words }: ToolContext): string => words.at(-1) ?? '';
+
+// ------------------------------------------------------------ Input from the AI
+
+const details = z.object({
+  pickup: z.string().trim().min(1),
+  dropoff: z.string().trim().min(1),
+  date: z.string().regex(/^\d{4}-\d\d-\d\d$/, 'Write the date like 2027-01-05.'),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Write the time in 24 hours, like 08:00 or 20:00.'),
+  passengers: z.coerce.number().int().min(1),
+  vehicle: z.enum(vehicleTypes),
+});
+const party = { passengers: details.shape.passengers.default(1), vehicle: details.shape.vehicle.default('car') };
+
+// The same for the AI to read
+const placeField = (which: string) => ({ type: 'string', description: `The ${which} place, in the rider's words or as search_location named it` });
+const rideFields = {
+  pickup: placeField('pickup'),
+  dropoff: placeField('drop-off'),
+  date: { type: 'string', description: 'Date as YYYY-MM-DD' },
+  time: { type: 'string', description: 'Time in 24 hours as HH:MM, for example 08:00 or 20:00' },
+  passengers: { type: 'integer', description: '1 if the rider did not say it' },
+  vehicle: { type: 'string', enum: [...vehicleTypes], description: 'car if the rider did not say it' },
+};
+const object = (properties: object, required: string[] = Object.keys(properties)) => ({ type: 'object', properties, required });
+
+// ------------------------------------------------------------------- Booking
+
+/** Turns the AI's place into a real one, but only if the rider really said it. */
+async function whichPlace(text: string, which: 'pickup' | 'dropoff', context: ToolContext): Promise<Place | ToolOutcome> {
+  const places = await allPlaces();
+  const answer = identifyPlace(text, places);
+  if (answer.status === 'not_found') {
+    const closest = answer.closest.map((place) => place.name);
+    return failed('PLACE_NOT_FOUND', `Carp does not know "${text}". Tell the rider and ask for a known place nearby.`, { details: { closest }, choices: closest });
+  }
+  let place = answer.status === 'found' ? answer.place : undefined;
+  if (answer.status === 'several') {
+    const said = answer.places.filter((one) => isMentioned(one, context.chat, places));
+    if (said.length !== 1) {
+      const names = answer.places.map((one) => one.name);
+      return failed('SEVERAL_PLACES', `"${text}" can be several places. Ask the rider which one.`, { details: { places: names }, choices: names });
+    }
+    place = said[0];
+  }
+  if (isMentioned(place!, context.chat, places)) return place!;
+  const ask = which === 'pickup' ? phrases.noPickup() : phrases.noDropoff();
+  return failed('NOT_SAID', `The rider never said the ${which} "${place!.name}".`, { reply: say(context, ask) });
+}
+
+const isOutcome = (value: object): value is ToolOutcome => 'succeeded' in value;
+
+/** The earliest pickup that the rules allow, with a few minutes to spare. "Now" means this. */
+const soonest = (now: Date) => new Date(now.getTime() + (rules.booking.minMinutesAhead + 5) * 60_000);
+
+interface Wish {
+  pickup: string | Place; // the AI's word for it, or a place that is already booked
+  dropoff: string | Place;
+  date: string;
+  time: string;
+  passengers: number;
+  vehicle: VehicleType;
+}
+
+/** Checks everything against the rider's words and saves the ride. [old] is the ride that it replaces. */
+async function book(wish: Wish, context: ToolContext, old?: Ride): Promise<ToolOutcome> {
+  const { time, passengers, vehicle } = wish;
+  const pickup = typeof wish.pickup === 'string' ? await whichPlace(wish.pickup, 'pickup', context) : wish.pickup;
+  if (isOutcome(pickup)) return pickup;
+  const dropoff = typeof wish.dropoff === 'string' ? await whichPlace(wish.dropoff, 'dropoff', context) : wish.dropoff;
+  if (isOutcome(dropoff)) return dropoff;
+  const chosen = fromIslamabadClock({ date: wish.date, time });
+  if (!chosen) return failed('NO_SUCH_DATE', 'This date does not exist.');
+  const { distanceKm } = await planTrip({ pickupId: pickup.id, dropoffId: dropoff.id });
+
+  const isSame = (ride: Ride, at: Date) =>
+    ride.pickup.id === pickup.id && ride.dropoff.id === dropoff.id && ride.pickupAt.getTime() === at.getTime() && ride.passengers === passengers && ride.vehicleType === vehicle;
+  const alreadyBooked = (ride: Ride) => failed('DUPLICATE_RIDE', 'This ride is already booked.', { reply: say(context, phrases.alreadyBooked(ride), [], ride.id) });
+
+  const last = context.lastRideId === null ? null : await findRide(context.lastRideId);
+  if (!old && last && (await isAboutLastRide(last, pickup, dropoff, context))) {
+    if (isSame(last, chosen)) return alreadyBooked(last);
+    return failed('ALREADY_BOOKED', 'This ride is already booked. Call change_booking with only the details that change.');
+  }
+
+  const earlier = old ? { booked: islamabadClock(old.pickupAt) } : { lastDay: last && islamabadClock(last.pickupAt).date };
+  let { date } = wish;
+  let check = checkTime(context.words, { date, time }, context.now, earlier);
+  if (!check.ok && check.problem === 'WRONG_DATE' && check.said.length === 1) {
+    // AI models are bad at calendars. If the rider's words mean exactly one day, that day counts.
+    date = check.said[0]!;
+    check = checkTime(context.words, { date, time }, context.now, earlier);
+  }
+  if (!check.ok) return timeProblem(check, time, distanceKm, context);
+
+  let pickupAt = fromIslamabadClock({ date, time })!;
+  if (check.isFromNow && pickupAt < soonest(context.now)) pickupAt = soonest(context.now);
+  if (old && isSame(old, pickupAt)) return alreadyBooked(old);
+
+  try {
+    const request = { pickupId: pickup.id, dropoffId: dropoff.id, pickupAt, passengers, vehicleType: vehicle, requestKey: context.requestKey };
+    const { ride } = await createRide(context.rider.id, request, 'ai', { now: context.now, replaces: old?.id });
+    const driversFree = await countDrivers(vehicle, passengers, pickupAt);
+    const phrase = old ? phrases.changed(ride, driversFree) : phrases.booked(ride, driversFree);
+    return { succeeded: true, result: { saved: true, ride_id: ride.id }, reply: say(context, phrase, [], ride.id) };
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    const same = error.code === 'DUPLICATE_RIDE' ? await findRide((error.details as { rideId: number }).rideId) : null;
+    if (same) return alreadyBooked(same);
+    return failed(error.code, `${error.message} ${old ? 'Nothing was changed, the old ride is still booked.' : 'Nothing is booked.'} Tell the rider and ask.`);
+  }
+}
+
+/** Right after a booking, "make it 9 am" or "ok thanks" is no second ride, even if the AI thinks so. */
+async function isAboutLastRide(last: Ride, pickup: Place, dropoff: Place, { words }: ToolContext): Promise<boolean> {
+  const isActive = last.status === 'requested' || last.status === 'accepted' || last.status === 'started';
+  if (!isActive || last.pickup.id !== pickup.id || last.dropoff.id !== dropoff.id) return false;
+  const text = words.join(' ');
+  return !asksForAnotherRide(text) && !placesIn(text, await allPlaces()).length;
+}
+
+/** What to do when the AI's time does not fit the rider's words. */
+function timeProblem(check: Exclude<TimeCheck, { ok: true }>, time: string, km: number, context: ToolContext): ToolOutcome {
+  const ask = (phrase: Record<Language, string>, hint: string, choices: string[] = []) => failed(check.problem, hint, { reply: say(context, phrase, choices) });
+  switch (check.problem) {
+    case 'NO_TIME':
+      return ask(phrases.noTime(), 'The rider has not said a time.');
+    case 'AM_OR_PM': {
+      const { hour, minute } = check;
+      return ask(phrases.amOrPm(hour, minute), 'The rider did not say AM or PM.', [clockText(hour % 12, minute), clockText((hour % 12) + 12, minute)]);
+    }
+    case 'ARRIVAL_TIME':
+      return ask(phrases.arrivalTime(Math.ceil((km / 28) * 12) * 5), 'The rider only said when to arrive.'); // 28 km/h, rounded up to 5 minutes
+    case 'WHICH_DAY': {
+      if (!check.isOver) return ask(phrases.whichDay(), 'The day is not clear.', context.language === 'urdu' ? ['Aaj', 'Kal'] : ['Today', 'Tomorrow']);
+      const [hour, minute] = time.split(':').map(Number) as [number, number];
+      const said = clockText(hour, minute);
+      return ask(phrases.timeIsOver(said), 'This time is over today.', [`${context.language === 'urdu' ? 'Kal' : 'Tomorrow'} ${said}`]);
+    }
+    case 'WRONG_TIME':
+      return failed(check.problem, `The rider said ${check.said}. Use exactly that, or ask.`);
+    case 'WRONG_DATE': {
+      const days = check.said.length ? check.said.join(' or ') : `today, ${islamabadClock(context.now).date}`;
+      return failed(check.problem, `The rider's day is ${days}. Use that.`);
+    }
+  }
+}
+
+/** How many drivers could take this ride: online, right vehicle, enough seats, no other ride at that time. */
+async function countDrivers(vehicle: VehicleType, passengers: number, pickupAt: Date): Promise<number> {
+  const [row] = await query<{ count: number }>(
+    `SELECT count(*) AS count FROM driver_profiles p JOIN vehicles v ON v.driver_id = p.user_id
+     WHERE p.is_online AND v.type = $1 AND v.seats >= $2 AND NOT EXISTS (
+       SELECT 1 FROM rides r WHERE r.driver_id = p.user_id AND r.status IN ('accepted', 'started')
+       AND r.pickup_at > $3::timestamptz - make_interval(mins => $4) AND r.pickup_at < $3::timestamptz + make_interval(mins => $4))`,
+    [vehicle, passengers, pickupAt, rules.drivers.minMinutesBetweenRides],
+  );
+  return row!.count;
+}
+
+const createBooking: Tool = {
+  spec: {
+    name: 'create_booking',
+    description: 'Books a new ride. Only call it when the rider has said the pickup, the drop-off and the time.',
+    parameters: object(rideFields),
+  },
+  run: async (input, context) => book(details.extend(party).parse(input), context),
+};
+
+const changeBooking: Tool = {
+  spec: {
+    name: 'change_booking',
+    description: 'Changes the ride that is already booked, for example "make it 9 am". Only give the details that change.',
+    parameters: object(rideFields, []),
+  },
+  async run(input, context) {
+    const given = Object.entries(input ?? {}).filter(([, value]) => value !== null && value !== '');
+    const changes = details.partial().parse(Object.fromEntries(given));
+    const rides = await ridesOf(context.rider, 'upcoming');
+    const old = rides.find((ride) => ride.id === context.lastRideId) ?? (rides.length === 1 ? rides[0] : undefined);
+    if (!old) return failed('WHICH_RIDE', 'It is not clear which ride to change.', { reply: say(context, rides.length ? phrases.changeWhich() : phrases.noRides()) });
+    if (old.status !== 'requested') return failed('ALREADY_ACCEPTED', 'A driver has already accepted this ride.', { reply: say(context, phrases.tooLateToChange()) });
+    const { pickup, dropoff, passengers, vehicleType: vehicle } = old;
+    return book({ pickup, dropoff, ...islamabadClock(old.pickupAt), passengers, vehicle, ...changes }, context, old);
+  },
+};
+
+// ---------------------------------------------------------------- Cancelling
+
+const cancelBooking: Tool = {
+  spec: {
+    name: 'cancel_booking',
+    description: "Cancels a booked ride. Carp finds out from the rider's words which one.",
+    parameters: object({}),
+  },
+  async run(_input, context) {
+    const rides = await ridesOf(context.rider, 'upcoming');
+    if (!rides.length) return failed('NO_RIDES', 'The rider has no upcoming ride.', { reply: say(context, phrases.noRides()) });
+    const ride = await rideToCancel(rides, context);
+    const button = (one: Ride) => cancelButton(one, cancelFeeOf(one), context.language);
+    if (!ride) return failed('WHICH_RIDE', 'It is not clear which ride.', { reply: say(context, phrases.whichRide(), rides.slice(0, 5).map(button)) });
+
+    // "Cancel" is enough if it costs nothing. Otherwise the rider has to see the price first.
+    const fee = cancelFeeOf(ride);
+    const isSure = isPressed(ride, newestWords(context)) || (fee === 0 && asksToCancel(newestWords(context)));
+    if (!isSure) return failed('NOT_SURE', 'The rider has to confirm it.', { reply: say(context, phrases.sureToCancel(ride, fee), [button(ride)]) });
+
+    const cancelled = await cancelRide(context.rider, ride.id);
+    return { succeeded: true, result: { cancelled: true, ride_id: ride.id }, reply: say(context, phrases.cancelled(cancelled), [], ride.id) };
+  },
+};
+
+const isPressed = (ride: Ride, words: string) => (['english', 'urdu'] as const).some((language) => words.includes(cancelButton(ride, cancelFeeOf(ride), language)));
+
+/** The ride that the rider's words mean. Null if they fit several rides, or none. */
+async function rideToCancel(rides: Ride[], context: ToolContext): Promise<Ride | null> {
+  const words = context.words.join(' ');
+  const pressed = rides.filter((ride) => isPressed(ride, words));
+  if (pressed.length === 1) return pressed[0]!;
+  const places = await allPlaces();
+  if (placesIn(words, places).length) {
+    const named = rides.filter((ride) => isMentioned(ride.pickup, words, places) || isMentioned(ride.dropoff, words, places));
+    return named.length === 1 ? named[0]! : null;
+  }
+  if (rides.length === 1) return rides[0]!;
+  return rides.find((ride) => ride.id === context.lastRideId) ?? null; // "cancel it", right after booking
+}
+
+// ---------------------------------------------------------- Asking for facts
+
+const searchLocation: Tool = {
+  spec: {
+    name: 'search_location',
+    description: 'Finds a place in Islamabad or Rawalpindi. Typos and nicknames are fine.',
+    parameters: object({ text: { type: 'string', description: "One place in the rider's own words, for example g11 or comsts" } }),
+  },
+  async run(input) {
+    const { text } = z.object({ text: details.shape.pickup }).parse(input);
+    const answer = identifyPlace(text, await allPlaces());
+    const names = (places: Place[]) => places.map((place) => place.name);
+    switch (answer.status) {
+      case 'found':
+        return { succeeded: true, result: { found: answer.place.name, area: answer.place.area } };
+      case 'several':
+        return { succeeded: true, result: { several: names(answer.places) }, choices: names(answer.places) };
+      case 'not_found':
+        return { succeeded: true, result: { not_found: text, closest: names(answer.closest) }, choices: names(answer.closest) };
+    }
+  },
+};
+
+const estimateFare: Tool = {
+  spec: {
+    name: 'estimate_fare',
+    description: 'Distance and price between two places. Always use it when the rider asks what a ride costs.',
+    parameters: object({ pickup: rideFields.pickup, dropoff: rideFields.dropoff }),
+  },
+  async run(input, context) {
+    const { pickup, dropoff } = details.pick({ pickup: true, dropoff: true }).parse(input);
+    const from = await whichPlace(pickup, 'pickup', context);
+    if (isOutcome(from)) return from;
+    const to = await whichPlace(dropoff, 'dropoff', context);
+    if (isOutcome(to)) return to;
+    const { distanceKm: km } = await planTrip({ pickupId: from.id, dropoffId: to.id });
+    const { car, bike } = faresFor(km);
+    const phrase = phrases.price({ from: from.name, to: to.name, km, car, bike });
+    return {
+      succeeded: true,
+      result: { pickup: from.name, dropoff: to.name, km, car: `Rs ${car}`, bike: `Rs ${bike}` },
+      reply: asksForPrice(newestWords(context)) ? say(context, phrase) : undefined,
+    };
+  },
+};
+
+const findDrivers: Tool = {
+  spec: {
+    name: 'find_drivers',
+    description: 'How many drivers are free at a time. Use it when the rider asks for available drivers.',
+    parameters: object({ date: rideFields.date, time: rideFields.time, passengers: rideFields.passengers, vehicle: rideFields.vehicle }, ['date', 'time']),
+  },
+  async run(input) {
+    const { date, time, passengers, vehicle } = details.pick({ date: true, time: true }).extend(party).parse(input);
+    const pickupAt = fromIslamabadClock({ date, time });
+    if (!pickupAt) return failed('NO_SUCH_DATE', 'This date does not exist.');
+    return { succeeded: true, result: { free_drivers: await countDrivers(vehicle, passengers, pickupAt), vehicle } };
+  },
+};
+
+const listMyBookings: Tool = {
+  spec: {
+    name: 'list_my_bookings',
+    description: "The rider's upcoming rides, with status and driver.",
+    parameters: object({}),
+  },
+  async run(_input, { rider }) {
+    const rides = await ridesOf(rider, 'upcoming');
+    return { succeeded: true, result: { rides: rides.map((ride) => `${rideText(ride, 'english')}, ${ride.status}`) } };
+  },
+};
+
+// --------------------------------------------------------------- For the agent
+
+const tools: Tool[] = [searchLocation, estimateFare, findDrivers, createBooking, changeBooking, cancelBooking, listMyBookings];
+
+export const toolSpecs: ToolSpec[] = tools.map((tool) => tool.spec);
+
+const bookThisRide = 'book this ride';
+const changeThisRide = 'change the booked ride';
+const riderWants = (...options: string[]) => ({ rider_wants: { type: 'string', enum: options } });
+
+/**
+ * Forms for an AI that only talks instead of using a tool. In most of them it also has to say
+ * what the rider wants, so that nothing is booked or changed by mistake.
+ */
+export const forms = {
+  price: estimateFare.spec,
+  ride: {
+    name: 'ride_form',
+    description: 'What the rider wants now, and the ride it is about',
+    parameters: object({ ...riderWants(bookThisRide, 'only know the price', 'cancel a ride', 'no ride', 'something else'), ...rideFields }),
+  },
+  change: {
+    name: 'change_form',
+    description: 'What the rider wants now. To change the booked ride: only the details that change',
+    parameters: object({ ...riderWants(changeThisRide, 'book a second ride', 'nothing', 'something else'), ...rideFields }, ['rider_wants']),
+  },
+} satisfies Record<string, ToolSpec>;
+
+/** The tool calls that filled-in forms lead to. None if the rider wants something else. */
+export function callsFrom(filled: ToolCall[]): ToolCall[] {
+  return filled.flatMap((call) => {
+    if (call.name === forms.price.name) return [call];
+    const wants = (call.input as { rider_wants?: unknown } | null)?.rider_wants;
+    const tool = wants === bookThisRide ? createBooking : wants === changeThisRide ? changeBooking : null;
+    return tool ? [{ name: tool.spec.name, input: call.input }] : [];
+  });
+}
+
+/** Runs a tool that the AI asked for. Wrong input leads to a hint for the AI, never to a crash. */
+export async function runTool(name: string, input: unknown, context: ToolContext): Promise<ToolOutcome> {
+  const tool = tools.find((other) => other.spec.name === name);
+  if (!tool) return failed('NO_SUCH_TOOL', `There is no tool "${name}".`);
+  try {
+    return await tool.run(input ?? {}, context);
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      const { path, message } = error.issues[0]!;
+      return failed('INVALID_INPUT', `${path.join('.')}: ${message}`);
+    }
+    if (error instanceof AppError) return failed(error.code, error.message);
+    throw error;
+  }
+}
+
+/** The time now and the coming days, because AI models are bad at calendars. */
+export function calendarFor(now: Date): string {
+  const { date, time } = islamabadClock(now);
+  const [hour, minute] = time.split(':').map(Number) as [number, number];
+  const names = ['today / aaj = ', 'tomorrow / kal = ', 'day after tomorrow / parson = '];
+  const days = Array.from({ length: 8 }, (_, index) => {
+    const day = new Date(Date.parse(date) + index * 86_400_000);
+    const weekday = day.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long' });
+    return `${names[index] ?? ''}${weekday} = ${day.toISOString().slice(0, 10)}`;
+  });
+  const soon = islamabadClock(soonest(now));
+  return `It is now ${clockText(hour, minute)} (${time}) in Islamabad.\n${days.join('\n')}\n"now" / "abhi" means ${soon.date} ${soon.time}.`;
+}

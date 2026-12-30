@@ -77,7 +77,7 @@ export const signupInput = profileInput.extend({
 
 // ------------------------------------------------------------------ Database
 
-const selectUser = `
+export const selectUser = `
   SELECT u.id, u.full_name AS name, u.email, u.phone, u.role, u.created_at AS "createdAt",
          p.is_online AS "isOnline",
          CASE WHEN v.id IS NOT NULL THEN json_build_object(

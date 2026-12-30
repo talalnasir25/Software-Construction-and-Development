@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node src/server.ts",
     "check": "tsc",
-    "test": "node --test \"test/**/*.test.ts\""
+    "test": "node --test \"test/**/*.test.ts\"",
+    "test:ai": "node test/ai/run.ts"
   },
   "dependencies": {
     "express": "5.3.0",

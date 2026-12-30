@@ -127,23 +127,24 @@ async function moveOwnRide(
 export const cancelFeeOf = (ride: Ride): number =>
   ride.status === 'accepted' ? percentOf(rules.cancellation.feePercentAfterAccept, ride.estimatedFare) : 0;
 
-export async function cancelRide(rider: User, rideId: number): Promise<Ride> {
-  return inTransaction(async (db) => {
-    const [mine] = await query('SELECT id FROM rides WHERE id = $1 AND rider_id = $2 FOR UPDATE', [rideId, rider.id], db);
-    if (!mine) throw notFound();
-    const ride = (await findRide(rideId, db))!;
-    if (ride.status === 'started') {
-      throw new AppError(409, 'ALREADY_STARTED', "This ride has already started, so it can't be cancelled.");
-    }
-    if (ride.status !== 'requested' && ride.status !== 'accepted') throw wrongStatus(ride);
-    await query(
-      `UPDATE rides SET status = 'cancelled', cancel_reason = 'rider', cancel_fee = $2, updated_at = now() WHERE id = $1`,
-      [rideId, cancelFeeOf(ride)],
-      db,
-    );
-    await saveEvent(db, rideId, ride.status, 'cancelled', rider.id);
-    return (await findRide(rideId, db))!;
-  });
+export const cancelRide = (rider: User, rideId: number): Promise<Ride> => inTransaction((db) => cancelRideIn(db, rider.id, rideId));
+
+/** The same as a part of something bigger, for example when a ride is replaced by a changed one. */
+export async function cancelRideIn(db: Db, riderId: number, rideId: number): Promise<Ride> {
+  const [mine] = await query('SELECT id FROM rides WHERE id = $1 AND rider_id = $2 FOR UPDATE', [rideId, riderId], db);
+  if (!mine) throw notFound();
+  const ride = (await findRide(rideId, db))!;
+  if (ride.status === 'started') {
+    throw new AppError(409, 'ALREADY_STARTED', "This ride has already started, so it can't be cancelled.");
+  }
+  if (ride.status !== 'requested' && ride.status !== 'accepted') throw wrongStatus(ride);
+  await query(
+    `UPDATE rides SET status = 'cancelled', cancel_reason = 'rider', cancel_fee = $2, updated_at = now() WHERE id = $1`,
+    [rideId, cancelFeeOf(ride)],
+    db,
+  );
+  await saveEvent(db, rideId, ride.status, 'cancelled', riderId);
+  return (await findRide(rideId, db))!;
 }
 
 /** Cancels requests that no driver wanted. Runs every minute. */

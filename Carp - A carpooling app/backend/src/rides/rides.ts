@@ -5,7 +5,8 @@ import { query, type Db } from '../db.ts';
 import type { Place } from '../locations/search.ts';
 import type { User } from '../users/users.ts';
 
-export type RideStatus = 'requested' | 'accepted' | 'started' | 'completed' | 'cancelled';
+export const rideStatuses = ['requested', 'accepted', 'started', 'completed', 'cancelled'] as const;
+export type RideStatus = (typeof rideStatuses)[number];
 
 export interface Ride {
   id: number;

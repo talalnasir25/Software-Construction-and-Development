@@ -7,6 +7,7 @@ import { AppError } from '../errors.ts';
 import { fareFor, roadKm } from '../fares/fares.ts';
 import { findPlace, type PlaceWithPosition } from '../locations/places.ts';
 import { findRide, type Ride } from './rides.ts';
+import { cancelRideIn } from './status.ts';
 
 const placeId = (which: string) => z.number(`Please choose a ${which} place.`).int();
 
@@ -50,10 +51,12 @@ export function checkPickupTime(pickupAt: Date, now = new Date()): void {
   }
 }
 
+/** [replaces] is a booked ride that is cancelled in the same step: either both happen or nothing. */
 export async function createRide(
   riderId: number,
   request: RideRequest,
   bookedBy: 'form' | 'ai',
+  { now = new Date(), replaces }: { now?: Date; replaces?: number | undefined } = {},
 ): Promise<{ ride: Ride; isNew: boolean }> {
   // The same request again (a second tap, or the internet dropped): show the ride that was already saved.
   const saved = await findByRequestKey(riderId, request.requestKey);
@@ -61,7 +64,7 @@ export async function createRide(
 
   const { pickup, dropoff, distanceKm } = await planTrip(request);
   const pickupAt = new Date(Math.floor(request.pickupAt.getTime() / minute) * minute);
-  checkPickupTime(pickupAt);
+  checkPickupTime(pickupAt, now);
   const { vehicleType, passengers } = request;
   const { maxPassengers } = rules.vehicles[vehicleType];
   if (passengers > maxPassengers) {
@@ -71,6 +74,9 @@ export async function createRide(
 
   try {
     const id = await inTransaction(async (db) => {
+      if (replaces !== undefined && (await cancelRideIn(db, riderId, replaces)).cancelFee > 0) {
+        throw new AppError(409, 'ALREADY_ACCEPTED', 'A driver has already accepted this ride. To change it, cancel it and book a new one.');
+      }
       const [ride] = await query<{ id: number }>(
         `INSERT INTO rides (rider_id, pickup_id, dropoff_id, pickup_at, passengers, vehicle_type,
                             distance_km, estimated_fare, booked_by, request_key)

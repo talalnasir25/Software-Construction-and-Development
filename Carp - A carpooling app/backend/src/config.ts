@@ -14,6 +14,11 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 export const env = z
   .object({
     PORT: z.coerce.number().int().positive().default(3000),
+    ADMIN_EMAIL: z.email().toLowerCase().default('admin@example.com'),
+    ADMIN_PASSWORD: z.string().default(''),
+    AI_PROVIDER: z.enum(['ollama', 'off'], 'AI_PROVIDER in backend/.env must be ollama or off.').default('ollama'),
+    AI_MODEL: z.string().min(1).default('qwen3.5:9b'),
+    OLLAMA_URL: z.url().default('http://127.0.0.1:11434'),
     PGPASSWORD: z.string().min(1, 'The database password is missing in backend/.env. Run start.cmd, it fills it in.'),
   })
   .parse(process.env);

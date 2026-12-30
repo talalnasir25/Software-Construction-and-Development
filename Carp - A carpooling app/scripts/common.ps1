@@ -34,11 +34,21 @@ function New-Secret {
   -join ($bytes | ForEach-Object { $_.ToString('x2') })
 }
 
+# Shorter, for passwords that a person types on a phone. Without letters that look alike.
+function New-Password {
+  $letters = 'abcdefghjkmnpqrstuvwxyz23456789'
+  $bytes = New-Object byte[] 12
+  $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+  $random.GetBytes($bytes)
+  $random.Dispose()
+  -join ($bytes | ForEach-Object { $letters[$_ % $letters.Length] })
+}
+
 # Writes a random password into backend\.env if that line is still empty. Never prints it.
-function Set-MissingSecret([string]$Name) {
+function Set-MissingSecret([string]$Name, [string]$Secret = (New-Secret)) {
   if ((Read-Settings)[$Name]) { return }
   $text = [IO.File]::ReadAllText($EnvFile)
-  $line = "$Name=$(New-Secret)"
+  $line = "$Name=$Secret"
   if ($text -match "(?m)^$Name=") {
     $text = $text -replace "(?m)^$Name=[^\r\n]*", $line
   } else {

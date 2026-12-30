@@ -58,13 +58,15 @@ function typos(a: string, b: string): number {
   return rows[a.length]![b.length]!;
 }
 
+const similarity = (a: string, b: string): number => 1 - typos(a, b) / Math.max(a.length, b.length);
+
 /** How alike two words are, from 0 to 1. */
 function alike(typed: string, known: string): number {
   if (typed === known) return 1;
   if (hasNumber(typed) || hasNumber(known) || typed.length < 3) return 0;
   if (known.startsWith(typed)) return 0.9;
-  const similarity = 1 - typos(typed, known) / Math.max(typed.length, known.length);
-  return similarity >= (typed[0] === known[0] ? 0.6 : 0.75) ? similarity : 0;
+  const score = similarity(typed, known);
+  return score >= (typed[0] === known[0] ? 0.6 : 0.75) ? score : 0;
 }
 
 const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -141,6 +143,62 @@ export function identifyPlace(text: string, places: SearchablePlace[]): PlaceAns
   if (isClear) return { status: 'found', place: best.place };
   const alikeOnes = [best, second!, ...rest].filter((match) => best.score - match.score < 10);
   return { status: 'several', places: alikeOnes.slice(0, 4).map((match) => match.place) };
+}
+
+// "My house" or "a hotel" is no place that we know, even if only one of our places has that word.
+const generalWords = new Set(
+  ('house home park garden gardens mosque masjid village society colony scheme hotel station stadium university uni hospital clinic mall town ' +
+    'phase chowk market markaz bazar bazaar center centre road avenue highway terminal bus train railway museum food super open new old city ' +
+    'and ghar kahan shift').split(' '),
+);
+
+/** Stricter than the search: short words must be right, only longer ones may have a typo. */
+function isWordSaid(said: string[], known: string): boolean {
+  return said.some((word) => {
+    if (word === known) return true;
+    const length = Math.min(word.length, known.length);
+    return length >= 5 && !generalWords.has(word) && !hasNumber(word) && !hasNumber(known) && similarity(word, known) >= (length >= 7 ? 0.6 : 0.75);
+  });
+}
+
+/**
+ * Did someone really say this place in these words? Stops the AI from making up a pickup.
+ * Either a whole name was said ("bahria phase 4"), or a word that only this place has ("faisal").
+ */
+export function isMentioned(place: Place, words: string, places: SearchablePlace[]): boolean {
+  const single = normalize(words).split(' ');
+  const said = [...single, ...single.map((word, index) => word + (single[index + 1] ?? ''))]; // "com sats" is "comsats"
+  const wordsOf = (other: SearchablePlace) => [other.name, ...other.aliases].map((name) => normalize(name).split(' '));
+
+  const names = wordsOf(places.find((other) => other.id === place.id)!);
+  if (names.some((name) => name.every((word) => isWordSaid(said, word)) || isWordSaid(said, name.join('')))) return true;
+  const others = new Set(places.filter((other) => other.id !== place.id).flatMap(wordsOf).flat());
+  return names.flat().some((word) => word.length > 2 && !others.has(word) && !fillers.has(word) && !generalWords.has(word) && isWordSaid(said, word));
+}
+
+/**
+ * The places that a text seems to name, in the same order. Only a hint for the AI agent: it can
+ * miss a bad typo, and every booking is checked with identifyPlace and isMentioned anyway.
+ */
+export function placesIn(text: string, places: SearchablePlace[]): string[] {
+  const words = normalize(text).split(' ');
+  const names = new Set(places.flatMap((place) => [place.name, ...place.aliases]).map(normalize));
+  const found: string[] = [];
+  for (let start = 0; start < words.length; start++) {
+    const word = words[start]!;
+    let length = [5, 4, 3, 2, 1].find((size) => start + size <= words.length && names.has(words.slice(start, start + size).join(' ')));
+    if (length === undefined) {
+      const isLikeAPlace = word.length >= 5 && !hasNumber(word) && !generalWords.has(word) && (searchPlaces(word, places, 1)[0]?.score ?? 0) >= 80;
+      if (!isSector(word) && !isLikeAPlace) continue;
+      length = 1;
+      while (generalWords.has(words[start + length] ?? '')) length += 1; // "bahria town"
+    }
+    const said = words.slice(start, start + length).join(' ');
+    const answer = identifyPlace(said, places);
+    found.push(answer.status === 'found' ? answer.place.name : said);
+    start += length - 1;
+  }
+  return found;
 }
 
 /** G-12 is not in the list, so suggest G-11 and G-13. */
