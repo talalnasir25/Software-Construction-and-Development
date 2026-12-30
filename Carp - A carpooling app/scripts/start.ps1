@@ -1,4 +1,9 @@
 # Starts everything the app needs. Running it twice does no harm.
+#
+#   start.cmd             for a phone in the same Wi-Fi
+#   start.cmd internet    also for a phone anywhere else
+
+param([ValidateSet('', 'internet')][string]$Mode = '')
 
 . "$PSScriptRoot\common.ps1"
 
@@ -51,15 +56,30 @@ if (Get-Started 'backend') {
 $health = Get-Health
 if (-not $health) { throw "The backend does not answer. Run stop.cmd, then start.cmd again. Details: $Logs\backend.log" }
 
-# 4. The address for the phone
-$address = Get-HomeAddress
+# 4. The internet address, only when asked for
+if ($Mode -eq 'internet') {
+  try { & "$PSScriptRoot\tunnel.ps1" start } catch { Warn "Internet: $_" }
+}
+
+# 5. The addresses for the phone
+$wifi = Get-HomeAddress
+$atHome = if ($wifi) { "http://${wifi}:$port" }
+$anywhere = & "$PSScriptRoot\tunnel.ps1" address
 Say ''
 Good "Carp is ready. It knows $($health.places) places."
-if ($address) { Say "Phone on the same Wi-Fi:  http://${address}:$port" }
 Say "On this PC:               http://localhost:$port"
+if ($atHome) { Say "Phone on the same Wi-Fi:  $atHome" }
+if ($anywhere) { Say "Phone anywhere else:      $anywhere" }
+$best = if ($anywhere) { $anywhere } else { $atHome }
+if ($best) {
+  Say ''
+  Say "Scan this with the phone's camera, then tap ""Open in Carp"" ($best):"
+  Say ''
+  & $node "$PSScriptRoot\qr.mjs" "$best/connect"
+}
 Say ''
 
-# 5. The backend loads the AI model in the background. The app can be used in the meantime.
+# 6. The backend loads the AI model in the background. The app can be used in the meantime.
 if (-not $hasAi) {
   Warn 'Booking by chat is off. Booking with the form works.'
 } else {

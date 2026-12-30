@@ -8,6 +8,7 @@ import { isAiReady } from './ai/keep-ready.ts';
 import { aiRoutes } from './ai/routes.ts';
 import { authRoutes } from './auth/routes.ts';
 import { rules } from './config.ts';
+import { connectRoutes } from './connect.ts';
 import { query } from './db.ts';
 import { demoLogins } from './demo/accounts.ts';
 import { driverRoutes } from './driver/routes.ts';
@@ -45,7 +46,7 @@ export function createApp() {
     res.json({ vehicles, booking, cancellation, demoLogins: await demoLogins() });
   });
 
-  app.use(authRoutes, userRoutes, locationRoutes, rideRoutes, driverRoutes, aiRoutes, adminRoutes);
+  app.use(connectRoutes, authRoutes, userRoutes, locationRoutes, rideRoutes, driverRoutes, aiRoutes, adminRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

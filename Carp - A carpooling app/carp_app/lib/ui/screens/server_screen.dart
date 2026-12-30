@@ -9,7 +9,10 @@ import '../widgets/common.dart';
 /// Connects the app to the PC that runs Carp. Shown at the first start, and
 /// later from the login and profile screens.
 class ServerScreen extends StatefulWidget {
-  const ServerScreen({super.key, this.onDone});
+  const ServerScreen({super.key, this.address, this.onDone});
+
+  /// An address from a QR code. It is only filled in: the user decides to connect.
+  final String? address;
 
   /// What "Continue" does. Without it, the screen just closes.
   final VoidCallback? onDone;
@@ -26,7 +29,7 @@ class _ServerScreenState extends State<ServerScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_address.text.isEmpty) _address.text = AppScope.read(context).api.baseUrl;
+    if (_address.text.isEmpty) _address.text = widget.address ?? AppScope.read(context).api.baseUrl;
   }
 
   @override
@@ -80,7 +83,9 @@ class _ServerScreenState extends State<ServerScreen> {
                   textAlign: TextAlign.center,
                   style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: Gap.s),
-              Text('Run start.cmd on the PC. It shows the address to type here.',
+              Text(widget.address == null
+                      ? 'Run start.cmd on the PC. It shows a code to scan and the address to type here.'
+                      : 'Is this the address that start.cmd shows on your PC? Then tap the button.',
                   textAlign: TextAlign.center, style: muted),
               const SizedBox(height: Gap.l),
               TextField(
