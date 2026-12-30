@@ -1,0 +1,161 @@
+// Moves a ride forward:
+//
+//   requested ---> accepted ---> started ---> completed
+//       |              |
+//       +--------------+---> cancelled
+//
+// Every step only works if the ride is still in the expected status at that very
+// moment. So if two drivers accept together, the database lets exactly one through.
+
+import type pg from 'pg';
+import { rules } from '../config.ts';
+import { inTransaction, isDuplicate, query, type Db } from '../db.ts';
+import { AppError } from '../errors.ts';
+import { percentOf } from '../fares/fares.ts';
+import type { User } from '../users/users.ts';
+import { findRide, type Ride, type RideStatus } from './rides.ts';
+
+const notFound = () => new AppError(404, 'RIDE_NOT_FOUND', 'This ride does not exist.');
+
+const statusMessages: Record<RideStatus, string> = {
+  requested: 'No driver has accepted this ride yet.',
+  accepted: 'This ride is already accepted.',
+  started: 'This ride has already started.',
+  completed: 'This ride is already completed.',
+  cancelled: 'This ride is already cancelled.',
+};
+const wrongStatus = (ride: Ride) => new AppError(409, 'WRONG_STATUS', statusMessages[ride.status], { status: ride.status });
+
+async function saveEvent(db: Db, rideId: number, from: RideStatus, to: RideStatus, changedBy: number): Promise<void> {
+  await query('INSERT INTO ride_events (ride_id, from_status, to_status, changed_by) VALUES ($1, $2, $3, $4)', [rideId, from, to, changedBy], db);
+}
+
+export async function acceptRide(driver: User, rideId: number): Promise<Ride> {
+  return inTransaction(async (db) => {
+    // Locks this driver, so one driver can't accept two rides at the same moment.
+    const [profile] = await query<{ isOnline: boolean; vehicleId: number; type: string; seats: number }>(
+      `SELECT p.is_online AS "isOnline", v.id AS "vehicleId", v.type, v.seats
+       FROM driver_profiles p JOIN vehicles v ON v.driver_id = p.user_id
+       WHERE p.user_id = $1 FOR UPDATE OF p`,
+      [driver.id],
+      db,
+    );
+    if (!profile?.isOnline) throw new AppError(409, 'DRIVER_OFFLINE', 'Please go online first.');
+
+    const ride = await findRide(rideId, db);
+    if (!ride) throw notFound();
+    if (ride.status !== 'requested') throw rideTaken(ride);
+    if (profile.type !== ride.vehicleType || profile.seats < ride.passengers) {
+      throw new AppError(409, 'VEHICLE_DOES_NOT_FIT', 'Your vehicle does not fit this request.');
+    }
+    if (await isBusy(db, driver.id, ride.pickupAt)) {
+      const { minMinutesBetweenRides } = rules.drivers;
+      throw new AppError(409, 'DRIVER_BUSY', `You already have a ride within ${minMinutesBetweenRides} minutes of this one.`);
+    }
+
+    const changed = await query(
+      `UPDATE rides SET status = 'accepted', driver_id = $2, vehicle_id = $3, updated_at = now()
+       WHERE id = $1 AND status = 'requested' RETURNING id`,
+      [rideId, driver.id, profile.vehicleId],
+      db,
+    );
+    if (!changed.length) throw rideTaken((await findRide(rideId, db))!);
+    await saveEvent(db, rideId, 'requested', 'accepted', driver.id);
+    return (await findRide(rideId, db))!;
+  });
+}
+
+const rideTaken = (ride: Ride) =>
+  ride.status === 'cancelled'
+    ? new AppError(409, 'RIDE_CANCELLED', 'The rider cancelled this request.')
+    : new AppError(409, 'RIDE_TAKEN', 'Another driver was faster.');
+
+/** Does this driver already have a ride around this time? */
+async function isBusy(db: Db, driverId: number, pickupAt: Date): Promise<boolean> {
+  const [other] = await query(
+    `SELECT 1 FROM rides WHERE driver_id = $1 AND status IN ('accepted', 'started')
+     AND pickup_at > $2::timestamptz - make_interval(mins => $3) AND pickup_at < $2::timestamptz + make_interval(mins => $3) LIMIT 1`,
+    [driverId, pickupAt, rules.drivers.minMinutesBetweenRides],
+    db,
+  );
+  return other !== undefined;
+}
+
+export async function startRide(driver: User, rideId: number): Promise<Ride> {
+  try {
+    return await moveOwnRide(driver, rideId, 'accepted', 'started');
+  } catch (error) {
+    if (isDuplicate(error, 'rides_one_started')) {
+      throw new AppError(409, 'ALREADY_DRIVING', 'Please complete your current ride first.');
+    }
+    throw error;
+  }
+}
+
+export async function completeRide(driver: User, rideId: number): Promise<Ride> {
+  return moveOwnRide(driver, rideId, 'started', 'completed', async (db, ride) => {
+    const fare = ride.estimatedFare; // there is no live GPS, so the price does not change on the way
+    await query('UPDATE rides SET status = $2, final_fare = $3, commission = $4, updated_at = now() WHERE id = $1', [
+      ride.id,
+      'completed',
+      fare,
+      percentOf(rules.commissionPercent, fare),
+    ], db);
+  });
+}
+
+async function moveOwnRide(
+  driver: User,
+  rideId: number,
+  from: RideStatus,
+  to: RideStatus,
+  update?: (db: pg.PoolClient, ride: Ride) => Promise<void>,
+): Promise<Ride> {
+  return inTransaction(async (db) => {
+    const [mine] = await query('SELECT id FROM rides WHERE id = $1 AND driver_id = $2 FOR UPDATE', [rideId, driver.id], db);
+    if (!mine) throw notFound();
+    const ride = (await findRide(rideId, db))!;
+    if (ride.status !== from) throw wrongStatus(ride);
+    if (update) await update(db, ride);
+    else await query('UPDATE rides SET status = $2, updated_at = now() WHERE id = $1', [rideId, to], db);
+    await saveEvent(db, rideId, from, to, driver.id);
+    return (await findRide(rideId, db))!;
+  });
+}
+
+/** What cancelling would cost the rider right now. */
+export const cancelFeeOf = (ride: Ride): number =>
+  ride.status === 'accepted' ? percentOf(rules.cancellation.feePercentAfterAccept, ride.estimatedFare) : 0;
+
+export async function cancelRide(rider: User, rideId: number): Promise<Ride> {
+  return inTransaction(async (db) => {
+    const [mine] = await query('SELECT id FROM rides WHERE id = $1 AND rider_id = $2 FOR UPDATE', [rideId, rider.id], db);
+    if (!mine) throw notFound();
+    const ride = (await findRide(rideId, db))!;
+    if (ride.status === 'started') {
+      throw new AppError(409, 'ALREADY_STARTED', "This ride has already started, so it can't be cancelled.");
+    }
+    if (ride.status !== 'requested' && ride.status !== 'accepted') throw wrongStatus(ride);
+    await query(
+      `UPDATE rides SET status = 'cancelled', cancel_reason = 'rider', cancel_fee = $2, updated_at = now() WHERE id = $1`,
+      [rideId, cancelFeeOf(ride)],
+      db,
+    );
+    await saveEvent(db, rideId, ride.status, 'cancelled', rider.id);
+    return (await findRide(rideId, db))!;
+  });
+}
+
+/** Cancels requests that no driver wanted. Runs every minute. */
+export async function cancelExpiredRides(): Promise<number> {
+  const expired = await query(
+    `WITH expired AS (
+       UPDATE rides SET status = 'cancelled', cancel_reason = 'no_driver', updated_at = now()
+       WHERE status = 'requested' AND pickup_at < now() - make_interval(mins => $1)
+       RETURNING id
+     )
+     INSERT INTO ride_events (ride_id, from_status, to_status) SELECT id, 'requested', 'cancelled' FROM expired RETURNING ride_id`,
+    [rules.booking.cancelUnacceptedAfterMinutes],
+  );
+  return expired.length;
+}

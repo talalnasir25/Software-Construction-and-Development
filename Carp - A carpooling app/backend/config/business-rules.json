@@ -1,0 +1,29 @@
+{
+  "howToUse": "Change a number, save the file, then run stop.cmd and start.cmd. Money is in whole rupees.",
+
+  "vehicles": {
+    "car": { "baseFare": 150, "farePerKm": 50, "maxPassengers": 4 },
+    "bike": { "baseFare": 60, "farePerKm": 22, "maxPassengers": 1 }
+  },
+
+  "commissionPercent": 10,
+
+  "cancellation": {
+    "feePercentAfterAccept": 0
+  },
+
+  "booking": {
+    "minMinutesAhead": 10,
+    "maxDaysAhead": 30,
+    "cancelUnacceptedAfterMinutes": 15,
+    "roadFactor": 1.3
+  },
+
+  "drivers": {
+    "minMinutesBetweenRides": 60
+  },
+
+  "signup": {
+    "onlyEmailDomain": ""
+  }
+}

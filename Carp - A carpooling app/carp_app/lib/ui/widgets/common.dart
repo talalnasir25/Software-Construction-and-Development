@@ -1,101 +1,63 @@
 import 'package:flutter/material.dart';
 
-import '../../data/carp_repository.dart';
+import '../../data/api_client.dart';
+import '../../domain/account.dart';
+import '../../theme/app_theme.dart';
 import '../../theme/theme_controller.dart';
 import '../app_state.dart';
-import '../format.dart';
-import '../../theme/app_theme.dart';
 
-/// Loads data from the repository and shows loading / error / content.
-/// Reloads automatically whenever the repository changes.
-class RepoBuilder<T> extends StatefulWidget {
-  const RepoBuilder({super.key, required this.load, required this.builder, this.reloadKey});
+// ------------------------------------------------------------------- Layout
 
-  final Future<T> Function(CarpRepository repo) load;
-  final Widget Function(BuildContext context, T data) builder;
+/// Keeps a page readable on wide screens and full width on phones.
+class Constrained extends StatelessWidget {
+  const Constrained({super.key, required this.child, this.maxWidth = 720});
 
-  /// Change this (e.g. the user id) to force a fresh load.
-  final Object? reloadKey;
+  final Widget child;
+  final double maxWidth;
 
   @override
-  State<RepoBuilder<T>> createState() => _RepoBuilderState<T>();
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
+      );
 }
 
-class _RepoBuilderState<T> extends State<RepoBuilder<T>> {
-  CarpRepository? _repo;
-  T? _data;
-  Object? _error;
-  int _request = 0;
+/// A scrolling page with the usual margins. It can always be pulled down to reload.
+class PageList extends StatelessWidget {
+  const PageList({super.key, required this.children, this.top = 0});
+
+  final List<Widget> children;
+  final double top;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final repo = AppScope.read(context).repo;
-    if (repo != _repo) {
-      _repo?.removeListener(_load);
-      _repo = repo..addListener(_load);
-      _load();
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant RepoBuilder<T> old) {
-    super.didUpdateWidget(old);
-    if (old.reloadKey != widget.reloadKey) {
-      _data = null;
-      _load();
-    }
-  }
-
-  @override
-  void dispose() {
-    _repo?.removeListener(_load);
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    final request = ++_request; // ignore answers to older requests
-    try {
-      final data = await widget.load(_repo!);
-      if (!mounted || request != _request) return;
-      setState(() {
-        _data = data;
-        _error = null;
-      });
-    } catch (e) {
-      if (!mounted || request != _request) return;
-      setState(() => _error = e);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_error != null && _data == null) {
-      return ErrorView(message: _error.toString(), onRetry: () {
-        setState(() => _error = null);
-        _load();
-      });
-    }
-    if (_data == null) return const LoadingView();
-    return widget.builder(context, _data as T);
-  }
+  Widget build(BuildContext context) => Constrained(
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(Gap.m, top, Gap.m, Gap.xl),
+          children: children,
+        ),
+      );
 }
 
-/// Sun/moon button for the app bar: one tap flips light <-> dark.
-class ThemeToggleButton extends StatelessWidget {
-  const ThemeToggleButton({super.key});
+class SectionTitle extends StatelessWidget {
+  const SectionTitle(this.text, {super.key});
+
+  final String text;
 
   @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    final dark = ThemeController.isDark(context);
-    return IconButton(
-      tooltip: dark ? 'Switch to light mode' : 'Switch to dark mode',
-      icon: Icon(dark ? Icons.light_mode : Icons.dark_mode),
-      onPressed: () => app.theme.setDark(!dark),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(Gap.xs, Gap.l, Gap.xs, Gap.s),
+        child: Text(
+          text,
+          style: Theme.of(context)
+              .textTheme
+              .titleSmall
+              ?.copyWith(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+        ),
+      );
 }
+
+// ---------------------------------------------------- Loading, empty, error
 
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key});
@@ -151,61 +113,36 @@ class ErrorView extends StatelessWidget {
         icon: Icons.cloud_off_outlined,
         title: 'Something went wrong',
         message: message,
-        action: OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('Try again')),
-      );
-}
-
-/// "Coming soon" placeholder (used for the Map tab).
-class ComingSoonView extends StatelessWidget {
-  const ComingSoonView({super.key, required this.icon, required this.title, required this.message});
-
-  final IconData icon;
-  final String title;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => EmptyView(
-        icon: icon,
-        title: title,
-        message: message,
-        action: Chip(
-          label: Text('Coming soon',
-              style: TextStyle(color: context.palette.highlightText, fontWeight: FontWeight.w700)),
-          avatar: Icon(Icons.schedule, size: 18, color: context.palette.highlight),
-          backgroundColor: context.palette.highlight.withValues(alpha: 0.15),
-          side: BorderSide(color: context.palette.highlight),
+        action: OutlinedButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Try again'),
         ),
       );
 }
 
-class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.text, {super.key, this.trailing});
+// -------------------------------------------------------------- Small parts
 
-  final String text;
-  final Widget? trailing;
+/// Sun/moon button for the app bar: one tap flips light <-> dark.
+class ThemeToggleButton extends StatelessWidget {
+  const ThemeToggleButton({super.key});
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(Gap.xs, Gap.l, Gap.xs, Gap.s),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(text,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).colorScheme.primary,
-                      )),
-            ),
-            ?trailing,
-          ],
-        ),
-      );
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final dark = ThemeController.isDark(context);
+    return IconButton(
+      tooltip: dark ? 'Switch to light mode' : 'Switch to dark mode',
+      icon: Icon(dark ? Icons.light_mode : Icons.dark_mode),
+      onPressed: () => app.theme.setDark(!dark),
+    );
+  }
 }
 
 class UserAvatar extends StatelessWidget {
-  const UserAvatar({super.key, required this.initials, this.radius = 20});
+  const UserAvatar(this.name, {super.key, this.radius = 20});
 
-  final String initials;
+  final String name;
   final double radius;
 
   @override
@@ -214,13 +151,15 @@ class UserAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: scheme.secondaryContainer,
-      child: Text(initials,
-          style: TextStyle(color: scheme.onSecondaryContainer, fontWeight: FontWeight.w700, fontSize: radius * 0.75)),
+      child: Text(
+        initialsOf(name),
+        style: TextStyle(color: scheme.onSecondaryContainer, fontWeight: FontWeight.w700, fontSize: radius * 0.75),
+      ),
     );
   }
 }
 
-/// Small colored label, e.g. "Full", "Pending", "Edited".
+/// Small coloured label, for example "Accepted".
 class StatusPill extends StatelessWidget {
   const StatusPill(this.text, {super.key, required this.color});
 
@@ -235,29 +174,116 @@ class StatusPill extends StatelessWidget {
       );
 }
 
-/// Shows a balance: red "owes Rs X", green "credit Rs X", or "settled".
-class BalanceText extends StatelessWidget {
-  const BalanceText(this.balance, {super.key, this.style, this.owesLabel = 'owes'});
+IconData vehicleIcon(VehicleType type) => type == VehicleType.car ? Icons.directions_car : Icons.two_wheeler;
 
-  final int balance;
-  final TextStyle? style;
-  final String owesLabel;
+// -------------------------------------------------------------- Form fields
+
+/// A check for text fields: "Please enter your email."
+FormFieldValidator<String> notEmpty(String what) =>
+    (value) => (value == null || value.trim().isEmpty) ? 'Please enter $what.' : null;
+
+class PasswordField extends StatefulWidget {
+  const PasswordField({super.key, required this.controller, this.helper, this.onSubmitted});
+
+  final TextEditingController controller;
+  final String? helper;
+  final Future<void> Function()? onSubmitted;
 
   @override
-  Widget build(BuildContext context) {
-    final base = style ?? Theme.of(context).textTheme.bodyMedium!;
-    if (balance > 0) {
-      return Text('$owesLabel ${rs(balance)}', style: base.copyWith(color: context.palette.owesText, fontWeight: FontWeight.w700));
-    }
-    if (balance < 0) {
-      return Text('credit ${rs(-balance)}', style: base.copyWith(color: context.palette.successText, fontWeight: FontWeight.w700));
-    }
-    return Text('settled', style: base.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant));
-  }
+  State<PasswordField> createState() => _PasswordFieldState();
 }
 
-/// A button that disables itself and shows a spinner while working.
-/// This also stops accidental double taps.
+class _PasswordFieldState extends State<PasswordField> {
+  bool _hidden = true;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+        controller: widget.controller,
+        obscureText: _hidden,
+        decoration: InputDecoration(
+          labelText: 'Password',
+          helperText: widget.helper,
+          prefixIcon: const Icon(Icons.lock_outline),
+          suffixIcon: IconButton(
+            tooltip: _hidden ? 'Show password' : 'Hide password',
+            icon: Icon(_hidden ? Icons.visibility : Icons.visibility_off),
+            onPressed: () => setState(() => _hidden = !_hidden),
+          ),
+        ),
+        validator: (value) => (value == null || value.isEmpty) ? 'Please enter a password.' : null,
+        onFieldSubmitted: (_) => widget.onSubmitted?.call(),
+      );
+}
+
+/// A row with minus and plus buttons, for seats and passengers.
+class NumberStepper extends StatelessWidget {
+  const NumberStepper({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.max,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final int value;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: ListTile(
+          leading: Icon(icon),
+          title: Text(title),
+          subtitle: Text('At most $max'),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton.filledTonal(
+              tooltip: 'Less',
+              onPressed: value > 1 ? () => onChanged(value - 1) : null,
+              icon: const Icon(Icons.remove),
+            ),
+            SizedBox(
+              width: 40,
+              child: Text('$value', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+            ),
+            IconButton.filledTonal(
+              tooltip: 'More',
+              onPressed: value < max ? () => onChanged(value + 1) : null,
+              icon: const Icon(Icons.add),
+            ),
+          ]),
+        ),
+      );
+}
+
+class VehicleTypePicker extends StatelessWidget {
+  const VehicleTypePicker({super.key, required this.value, required this.onChanged, this.labels = const {}});
+
+  final VehicleType value;
+  final ValueChanged<VehicleType> onChanged;
+
+  /// Extra text per type, for example the fare.
+  final Map<VehicleType, String> labels;
+
+  @override
+  Widget build(BuildContext context) => SegmentedButton<VehicleType>(
+        showSelectedIcon: false,
+        segments: [
+          for (final type in VehicleType.values)
+            ButtonSegment(
+              value: type,
+              icon: Icon(vehicleIcon(type)),
+              label: Text(labels[type] == null ? type.label : '${type.label} · ${labels[type]}'),
+            ),
+        ],
+        selected: {value},
+        onSelectionChanged: (selected) => onChanged(selected.first),
+      );
+}
+
+/// A button that shows a spinner and ignores taps while it is working.
 class BusyButton extends StatefulWidget {
   const BusyButton({super.key, required this.label, required this.onPressed, this.icon, this.outlined = false});
 
@@ -289,64 +315,55 @@ class _BusyButtonState extends State<BusyButton> {
         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
         : (widget.icon != null ? Icon(widget.icon) : null);
     final label = Text(widget.label);
-    if (widget.outlined) {
-      return icon == null
-          ? OutlinedButton(onPressed: onPressed, child: label)
-          : OutlinedButton.icon(onPressed: onPressed, icon: icon, label: label);
-    }
-    return icon == null
-        ? FilledButton(onPressed: onPressed, child: label)
+    return widget.outlined
+        ? OutlinedButton.icon(onPressed: onPressed, icon: icon, label: label)
         : FilledButton.icon(onPressed: onPressed, icon: icon, label: label);
   }
 }
 
-/// Runs a repository action and shows a snackbar with the result.
-/// Returns true on success.
+// ------------------------------------------------------- Messages, questions
+
+void showMessage(BuildContext context, String text, {bool isError = false}) {
+  final scheme = Theme.of(context).colorScheme;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(text, style: isError ? TextStyle(color: scheme.onError) : null),
+      backgroundColor: isError ? scheme.error : null,
+    ));
+}
+
+/// Runs something that may fail and shows the result at the bottom of the screen.
+/// Returns true if it worked.
 Future<bool> runAction(BuildContext context, Future<void> Function() action, {String? success}) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final errorColor = Theme.of(context).colorScheme.error;
   try {
     await action();
-    if (success != null) {
-      messenger.showSnackBar(SnackBar(content: Text(success)));
-    }
+    if (success != null && context.mounted) showMessage(context, success);
     return true;
-  } on CarpException catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(e.message), backgroundColor: errorColor));
-    return false;
-  } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('Something went wrong: $e')));
+  } on ApiException catch (error) {
+    if (context.mounted) showMessage(context, error.message, isError: true);
     return false;
   }
 }
 
-/// Simple yes/no dialog.
-Future<bool> confirmDialog(BuildContext context,
-    {required String title, required String message, String confirmLabel = 'Yes'}) async {
-  final result = await showDialog<bool>(
+/// Simple yes/no question.
+Future<bool> confirmDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  String cancelLabel = 'No',
+}) async {
+  final answer = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (context) => AlertDialog(
       title: Text(title),
       content: Text(message),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(confirmLabel)),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(cancelLabel)),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(confirmLabel)),
       ],
     ),
   );
-  return result ?? false;
-}
-
-/// Keeps a list readable on wide screens (Chrome) and full width on phones.
-class Constrained extends StatelessWidget {
-  const Constrained({super.key, required this.child, this.maxWidth = 720});
-
-  final Widget child;
-  final double maxWidth;
-
-  @override
-  Widget build(BuildContext context) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
-      );
+  return answer ?? false;
 }

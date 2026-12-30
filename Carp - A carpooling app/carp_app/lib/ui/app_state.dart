@@ -1,28 +1,52 @@
-import 'package:flutter/widgets.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 
 import '../data/api_client.dart';
-import '../data/carp_repository.dart';
 import '../data/server_settings.dart';
-import '../domain/models.dart';
+import '../data/session_store.dart';
+import '../domain/account.dart';
+import '../domain/rules.dart';
 import '../theme/theme_controller.dart';
 
-enum AppMode { rider, driver }
-
-/// Who is logged in and which mode they use. Shared by the whole app.
+/// What the whole app shares: the connection to the PC, the logged-in user and the theme.
 class AppState extends ChangeNotifier {
-  AppState(this.repo, {ThemeController? theme, ApiClient? api})
-      : theme = theme ?? ThemeController(),
-        api = api ?? ApiClient() {
+  AppState({ApiClient? api, ThemeController? theme})
+      : api = api ?? ApiClient(),
+        theme = theme ?? ThemeController() {
     this.theme.addListener(notifyListeners); // rebuild screens when the theme flips
+    this.api.onLoginExpired = _forgetUser;
   }
 
-  final CarpRepository repo;
+  /// Reads what was saved on this phone: server address, login and theme.
+  static Future<AppState> load() async {
+    final app = AppState(api: ApiClient(baseUrl: await ServerSettings.load()), theme: await ThemeController.load());
+    if (await app._session.read() case (final token, final user)?) {
+      app.api.token = token;
+      app.user = user;
+    }
+    if (app.hasServer) unawaited(app._refresh());
+    return app;
+  }
+
   final ApiClient api;
   final ThemeController theme;
-  AppUser? user;
-  AppMode mode = AppMode.rider;
+  final _session = SessionStore();
 
-  bool get isDriver => mode == AppMode.driver;
+  /// Lets the app close open pages after logging in or out.
+  final navigator = GlobalKey<NavigatorState>();
+
+  /// Goes up whenever a ride changes in this app, so open lists reload at once.
+  final changes = ValueNotifier<int>(0);
+
+  AppUser? user;
+  Rules? rules;
+
+  bool get hasServer => api.baseUrl.isNotEmpty;
+
+  void ridesChanged() => changes.value++;
+
+  // ------------------------------------------------------------- Connection
 
   /// Tries an address and saves it if Carp answers there. Returns the number of
   /// places in the database.
@@ -31,35 +55,86 @@ class AppState extends ChangeNotifier {
     if (answer['app'] != 'carp') throw const ApiException('Something else is running at this address, not Carp.');
     api.baseUrl = address;
     await ServerSettings.save(address);
+    unawaited(_refresh());
     return answer['places'] as int;
   }
 
-  void signIn(AppUser u, {AppMode? asMode}) {
-    user = u;
-    // Users with a vehicle start in driver mode, everyone else as rider.
-    mode = asMode ?? (u.vehicleType != null ? AppMode.driver : AppMode.rider);
+  /// Gets the newest rules and profile. Without a connection the saved ones stay.
+  Future<void> _refresh() async {
+    try {
+      rules = Rules.fromJson(await api.get('/config'));
+      notifyListeners();
+      if (user != null) await updateUser(await api.get('/me'));
+    } on ApiException {
+      // Every page shows its own message when it can't load.
+    }
+  }
+
+  // ----------------------------------------------------------------- Account
+
+  Future<void> login(String email, String password) async =>
+      _rememberUser(await api.post('/auth/login', body: {'email': email, 'password': password}));
+
+  Future<void> signUp({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+    required Role role,
+    Vehicle? vehicle,
+  }) async =>
+      _rememberUser(await api.post('/auth/signup', body: {
+        'name': name,
+        'email': email,
+        'phone': phone,
+        'password': password,
+        'role': role.name,
+        'vehicle': ?vehicle?.toJson(),
+      }));
+
+  Future<void> logout() async {
+    try {
+      await api.post('/auth/logout');
+    } on ApiException {
+      // Without a connection the login ends on this phone only.
+    }
+    await _forgetUser();
+  }
+
+  /// Takes over a changed profile from an answer like { "user": {...} }.
+  Future<void> updateUser(Map<String, dynamic> answer) async {
+    if (user == null) return; // logged out in the meantime
+    user = AppUser.fromJson(answer['user'] as Map<String, dynamic>);
+    notifyListeners();
+    await _session.save(api.token!, user!);
+  }
+
+  Future<void> _rememberUser(Map<String, dynamic> answer) async {
+    final token = answer['token'] as String;
+    api.token = token;
+    user = AppUser.fromJson(answer['user'] as Map<String, dynamic>);
+    await _session.save(token, user!);
+    _closePages();
     notifyListeners();
   }
 
-  void setMode(AppMode m) {
-    mode = m;
-    notifyListeners();
-  }
-
-  void signOut() {
+  Future<void> _forgetUser() async {
+    api.token = null;
     user = null;
+    _closePages();
     notifyListeners();
+    await _session.clear();
   }
+
+  void _closePages() => navigator.currentState?.popUntil((page) => page.isFirst);
 }
 
 /// Makes [AppState] available to every widget: `AppScope.of(context)`.
 class AppScope extends InheritedNotifier<AppState> {
   const AppScope({super.key, required AppState state, required super.child}) : super(notifier: state);
 
-  static AppState of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
+  static AppState of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
 
   /// Read without rebuilding when it changes (for button callbacks).
-  static AppState read(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<AppScope>()!.notifier!;
+  static AppState read(BuildContext context) => context.getInheritedWidgetOfExactType<AppScope>()!.notifier!;
 }

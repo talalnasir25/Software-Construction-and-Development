@@ -4,10 +4,13 @@ import { createApp } from './app.ts';
 import { env } from './config.ts';
 import { loadPlaces } from './locations/load-places.ts';
 import { migrate } from './migrate.ts';
+import { cancelExpiredRides } from './rides/status.ts';
 
 const newFiles = await migrate();
 if (newFiles.length) console.log('Database updated:', newFiles.join(', '));
 await loadPlaces();
+await cancelExpiredRides();
+setInterval(() => cancelExpiredRides().catch((error) => console.error('Cancelling old requests failed:', error.message)), 60_000);
 
 const server = createApp().listen(env.PORT);
 server.on('listening', () => console.log(new Date().toISOString(), `Backend is running on port ${env.PORT}.`));

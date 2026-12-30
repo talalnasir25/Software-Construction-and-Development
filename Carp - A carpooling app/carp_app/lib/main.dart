@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'data/api_client.dart';
-import 'data/in_memory_repository.dart';
-import 'data/server_settings.dart';
 import 'theme/app_theme.dart';
-import 'theme/theme_controller.dart';
 import 'ui/app_state.dart';
 import 'ui/screens/home_shell.dart';
 import 'ui/screens/login_screen.dart';
@@ -12,9 +8,7 @@ import 'ui/screens/server_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final theme = await ThemeController.load(); // saved light/dark choice
-  final api = ApiClient(baseUrl: await ServerSettings.load());
-  runApp(CarpApp(state: AppState(InMemoryCarpRepository(), theme: theme, api: api)));
+  runApp(CarpApp(state: await AppState.load()));
 }
 
 class CarpApp extends StatelessWidget {
@@ -30,6 +24,7 @@ class CarpApp extends StatelessWidget {
         listenable: state.theme,
         builder: (context, _) => MaterialApp(
           title: 'Carp',
+          navigatorKey: state.navigator,
           debugShowCheckedModeBanner: false,
           theme: buildTheme(Brightness.light),
           darkTheme: buildTheme(Brightness.dark),
@@ -51,7 +46,7 @@ class _Root extends StatefulWidget {
 }
 
 class _RootState extends State<_Root> {
-  late bool _needsServer = AppScope.read(context).api.baseUrl.isEmpty;
+  late bool _needsServer = !AppScope.read(context).hasServer;
 
   @override
   Widget build(BuildContext context) {

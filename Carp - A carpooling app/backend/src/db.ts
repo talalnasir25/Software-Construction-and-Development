@@ -36,3 +36,9 @@ export async function inTransaction<Result>(work: (db: pg.PoolClient) => Promise
     client.release(broken);
   }
 }
+
+/** Did the database refuse this because the value already exists? */
+export function isDuplicate(error: unknown, constraint: string): boolean {
+  const problem = error as { code?: string; constraint?: string };
+  return problem?.code === '23505' && problem.constraint === constraint;
+}

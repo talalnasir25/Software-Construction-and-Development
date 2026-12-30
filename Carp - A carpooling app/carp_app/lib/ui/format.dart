@@ -1,7 +1,19 @@
 // Small text helpers (no extra packages needed).
+//
+// Every time in the app is Islamabad time, also on a phone that is set to
+// another country. Pakistan is always 5 hours ahead of UTC (no summer time).
+
+const _aheadOfUtc = Duration(hours: 5);
+
+/// What a clock in Islamabad shows at this moment.
+DateTime islamabadClock(DateTime moment) => moment.toUtc().add(_aheadOfUtc);
+
+/// The moment when a clock in Islamabad shows this date and time.
+DateTime fromIslamabadClock(DateTime clock) =>
+    DateTime.utc(clock.year, clock.month, clock.day, clock.hour, clock.minute).subtract(_aheadOfUtc);
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /// "Rs 1,500"
 String rs(int amount) {
@@ -11,29 +23,23 @@ String rs(int amount) {
 }
 
 /// "8:05 AM"
-String formatTime(DateTime d) {
-  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
-  final m = d.minute.toString().padLeft(2, '0');
-  return '$h:$m ${d.hour < 12 ? 'AM' : 'PM'}';
+String formatTime(DateTime moment) {
+  final clock = islamabadClock(moment);
+  final hour = clock.hour % 12 == 0 ? 12 : clock.hour % 12;
+  return '$hour:${clock.minute.toString().padLeft(2, '0')} ${clock.hour < 12 ? 'AM' : 'PM'}';
 }
 
-/// "Today", "Tomorrow", "Yesterday" or "Thu, 30 Oct"
-String formatDay(DateTime d, {DateTime? now}) {
-  final today = now ?? DateTime.now();
-  final diff = DateTime(d.year, d.month, d.day).difference(DateTime(today.year, today.month, today.day)).inDays;
-  if (diff == 0) return 'Today';
-  if (diff == 1) return 'Tomorrow';
-  if (diff == -1) return 'Yesterday';
-  return '${weekdayNames[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
+/// "Today", "Tomorrow", "Yesterday", "Thu, 30 Oct" or "Thu, 30 Oct 2025" for another year
+String formatDay(DateTime moment, {DateTime? now}) {
+  final day = islamabadClock(moment);
+  final today = islamabadClock(now ?? DateTime.now());
+  final daysAhead =
+      DateTime.utc(day.year, day.month, day.day).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+  if (daysAhead == 0) return 'Today';
+  if (daysAhead == 1) return 'Tomorrow';
+  if (daysAhead == -1) return 'Yesterday';
+  final year = day.year == today.year ? '' : ' ${day.year}';
+  return '${_weekdays[day.weekday - 1]}, ${day.day} ${_months[day.month - 1]}$year';
 }
 
-String formatDateTime(DateTime d) => '${formatDay(d)} · ${formatTime(d)}';
-
-/// "5 min ago", "3 h ago", "2 days ago"
-String timeAgo(DateTime d) {
-  final diff = DateTime.now().difference(d);
-  if (diff.inMinutes < 1) return 'just now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
-  if (diff.inHours < 24) return '${diff.inHours} h ago';
-  return '${diff.inDays} day${diff.inDays == 1 ? '' : 's'} ago';
-}
+String formatDateTime(DateTime moment) => '${formatDay(moment)} · ${formatTime(moment)}';

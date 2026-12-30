@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../../domain/models.dart';
-import '../../domain/trip_draft.dart';
+import '../../data/api_client.dart';
+import '../../domain/account.dart';
+import '../../theme/app_theme.dart';
 import '../../theme/theme_controller.dart';
 import '../app_state.dart';
-import '../../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/vehicle_fields.dart';
+import 'server_screen.dart';
 
-/// Profile and settings, plus the "Demo: switch user" helper.
+/// Who is logged in, plus the settings of the app.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -15,182 +17,189 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final user = app.user!;
+    final vehicle = user.vehicle;
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant);
 
-    return Constrained(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(Gap.m, 0, Gap.m, Gap.xl),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(Gap.m),
-              child: Row(children: [
-                UserAvatar(initials: user.initials, radius: 32),
-                const SizedBox(width: Gap.m),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(user.name, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-                    Text(user.email, style: TextStyle(color: scheme.onSurfaceVariant)),
-                    if (user.phone.isNotEmpty) Text(user.phone, style: TextStyle(color: scheme.onSurfaceVariant)),
-                  ]),
-                ),
-                IconButton(
-                  tooltip: 'Edit profile',
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => _editProfile(context, user),
-                ),
+    return PageList(children: [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(Gap.m),
+          child: Row(children: [
+            UserAvatar(user.name, radius: 32),
+            const SizedBox(width: Gap.m),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(user.name, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                Text(user.email, style: muted),
+                Text(user.phone, style: muted),
               ]),
             ),
-          ),
-
-          const SectionTitle('Vehicle'),
-          Card(
-            child: ListTile(
-              leading: Icon(user.vehicleType == VehicleType.bike ? Icons.two_wheeler : Icons.directions_car),
-              title: Text(user.vehicleType == null ? 'No vehicle added' : '${user.vehicleType!.label} · ${user.plate}'),
-              subtitle: Text(user.vehicleModel.isEmpty ? 'Add a vehicle to drive' : user.vehicleModel),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _editVehicle(context, user),
+            IconButton(
+              tooltip: 'Edit profile',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => showDialog<void>(context: context, builder: (_) => _ProfileDialog(user)),
             ),
-          ),
-
-          const SectionTitle('Appearance'),
-          Card(
-            child: SwitchListTile(
-              secondary: Icon(ThemeController.isDark(context) ? Icons.dark_mode : Icons.light_mode),
-              title: const Text('Dark mode'),
-              subtitle: const Text('Same as the sun/moon button at the top'),
-              value: ThemeController.isDark(context),
-              onChanged: app.theme.setDark,
-            ),
-          ),
-
-          const SectionTitle('Language'),
-          Card(
-            child: RadioGroup<String>(
-              groupValue: 'en',
-              onChanged: (_) {},
-              child: const Column(children: [
-                RadioListTile<String>(value: 'en', title: Text('English')),
-                RadioListTile<String>(value: 'ur', enabled: false, title: Text('Urdu – Coming soon')),
-              ]),
-            ),
-          ),
-
-          const SizedBox(height: Gap.l),
-          Card(
-            color: context.palette.highlight.withValues(alpha: 0.15),
-            child: ListTile(
-              leading: Icon(Icons.workspace_premium, color: context.palette.highlight, size: 32),
-              title: const Text('Carp Pro – Coming soon', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('More than 2 trips per day, priority listing and more.'),
-            ),
-          ),
-
-          const SectionTitle('Demo: switch user'),
-          Card(
-            child: RepoBuilder<List<AppUser>>(
-              load: (repo) => repo.demoUsers(),
-              builder: (context, users) => Column(children: [
-                for (final u in users)
-                  ListTile(
-                    leading: UserAvatar(initials: u.initials),
-                    title: Text(u.name),
-                    subtitle: Text(u.vehicleType == null ? 'Rider' : 'Driver · ${u.vehicleType!.label}'),
-                    trailing: u.id == user.id
-                        ? StatusPill('You', color: Theme.of(context).colorScheme.primary)
-                        : const Icon(Icons.swap_horiz),
-                    onTap: u.id == user.id ? null : () => app.signIn(u),
-                  ),
-              ]),
-            ),
-          ),
-
-          const SizedBox(height: Gap.l),
-          OutlinedButton.icon(
-            onPressed: app.signOut,
-            icon: const Icon(Icons.logout),
-            label: const Text('Log out'),
-            style: OutlinedButton.styleFrom(foregroundColor: scheme.error),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _editProfile(BuildContext context, AppUser user) async {
-    final app = AppScope.read(context);
-    final name = TextEditingController(text: user.name);
-    final phone = TextEditingController(text: user.phone);
-    final save = await _formDialog(context, 'Edit profile', [
-      TextField(controller: name, decoration: const InputDecoration(labelText: 'Full name')),
-      const SizedBox(height: Gap.m),
-      TextField(controller: phone, decoration: const InputDecoration(labelText: 'Phone', hintText: '03xx-xxxxxxx')),
-    ]);
-    if (save && context.mounted) {
-      if (name.text.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Name cannot be empty.')));
-      } else {
-        user
-          ..name = name.text.trim()
-          ..phone = phone.text.trim();
-        await runAction(context, () => app.repo.updateProfile(user), success: 'Profile saved.');
-      }
-    }
-    name.dispose();
-    phone.dispose();
-  }
-
-  Future<void> _editVehicle(BuildContext context, AppUser user) async {
-    final app = AppScope.read(context);
-    final model = TextEditingController(text: user.vehicleModel);
-    final plate = TextEditingController(text: user.plate);
-    var type = user.vehicleType ?? VehicleType.car;
-    final save = await _formDialog(context, 'Vehicle info', [
-      StatefulBuilder(
-        builder: (context, setState) => SegmentedButton<VehicleType>(
-          segments: const [
-            ButtonSegment(value: VehicleType.car, label: Text('Car')),
-            ButtonSegment(value: VehicleType.bike, label: Text('Bike')),
-          ],
-          selected: {type},
-          onSelectionChanged: (s) => setState(() => type = s.first),
+          ]),
         ),
       ),
-      const SizedBox(height: Gap.m),
-      TextField(controller: model, decoration: const InputDecoration(labelText: 'Model and color', hintText: 'e.g. Suzuki Alto (silver)')),
-      const SizedBox(height: Gap.m),
-      TextField(controller: plate, decoration: const InputDecoration(labelText: 'Number plate', hintText: 'e.g. LEA-1234')),
+      if (vehicle != null) ...[
+        const SectionTitle('Vehicle'),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            leading: Icon(vehicleIcon(vehicle.type)),
+            title: Text('${vehicle.color} ${vehicle.model}'),
+            subtitle: Text('${vehicle.plate} · ${vehicle.seats} seat${vehicle.seats == 1 ? '' : 's'} for passengers'),
+            trailing: const Icon(Icons.edit_outlined),
+            onTap: () => showDialog<void>(context: context, builder: (_) => _VehicleDialog(vehicle)),
+          ),
+        ),
+      ],
+      const SectionTitle('Settings'),
+      Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          SwitchListTile(
+            secondary: Icon(ThemeController.isDark(context) ? Icons.dark_mode : Icons.light_mode),
+            title: const Text('Dark mode'),
+            value: ThemeController.isDark(context),
+            onChanged: app.theme.setDark,
+          ),
+          ListTile(
+            leading: const Icon(Icons.dns_outlined),
+            title: const Text('Server address'),
+            subtitle: Text(app.api.baseUrl),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerScreen())),
+          ),
+        ]),
+      ),
+      const SizedBox(height: Gap.l),
+      BusyButton(label: 'Log out', icon: Icons.logout, outlined: true, onPressed: app.logout),
+      const SizedBox(height: Gap.l),
+      Text('Places © OpenStreetMap contributors',
+          textAlign: TextAlign.center, style: theme.textTheme.bodySmall?.merge(muted)),
     ]);
-    if (save && context.mounted) {
-      final error = TripValidator.plate(plate.text);
-      if (error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
-      } else {
-        user
-          ..vehicleType = type
-          ..vehicleModel = model.text.trim()
-          ..plate = plate.text.trim().toUpperCase();
-        await runAction(context, () => app.repo.updateProfile(user), success: 'Vehicle saved.');
-      }
-    }
-    model.dispose();
-    plate.dispose();
+  }
+}
+
+class _ProfileDialog extends StatefulWidget {
+  const _ProfileDialog(this.user);
+
+  final AppUser user;
+
+  @override
+  State<_ProfileDialog> createState() => _ProfileDialogState();
+}
+
+class _ProfileDialogState extends State<_ProfileDialog> {
+  late final _name = TextEditingController(text: widget.user.name);
+  late final _phone = TextEditingController(text: widget.user.phone);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
   }
 
-  Future<bool> _formDialog(BuildContext context, String title, List<Widget> fields) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: SizedBox(width: 380, child: Column(mainAxisSize: MainAxisSize.min, children: fields)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+  @override
+  Widget build(BuildContext context) => _FormDialog(
+        title: 'Edit profile',
+        onSave: (app) async => app.updateUser(await app.api.patch('/me', body: {'name': _name.text, 'phone': _phone.text})),
+        fields: [
+          TextFormField(
+            controller: _name,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Full name'),
+            validator: notEmpty('your full name'),
+          ),
+          const SizedBox(height: Gap.m),
+          TextFormField(
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Mobile number', hintText: '0300-1234567'),
+            validator: notEmpty('your mobile number'),
+          ),
         ],
-      ),
-    );
-    return result ?? false;
+      );
+}
+
+class _VehicleDialog extends StatefulWidget {
+  const _VehicleDialog(this.vehicle);
+
+  final Vehicle vehicle;
+
+  @override
+  State<_VehicleDialog> createState() => _VehicleDialogState();
+}
+
+class _VehicleDialogState extends State<_VehicleDialog> {
+  late final _draft = VehicleDraft(widget.vehicle);
+
+  @override
+  void dispose() {
+    _draft.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => _FormDialog(
+        title: 'Your vehicle',
+        onSave: (app) async => app.updateUser(await app.api.put('/me/vehicle', body: _draft.vehicle.toJson())),
+        fields: [VehicleFields(draft: _draft, maxPassengers: AppScope.of(context).rules?.maxPassengers ?? const {})],
+      );
+}
+
+/// A small form that stays open, with the reason, when saving didn't work.
+class _FormDialog extends StatefulWidget {
+  const _FormDialog({required this.title, required this.fields, required this.onSave});
+
+  final String title;
+  final List<Widget> fields;
+  final Future<void> Function(AppState app) onSave;
+
+  @override
+  State<_FormDialog> createState() => _FormDialogState();
+}
+
+class _FormDialogState extends State<_FormDialog> {
+  final _form = GlobalKey<FormState>();
+  String? _error;
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _error = null);
+    try {
+      await widget.onSave(AppScope.read(context));
+      if (mounted && ModalRoute.of(context)!.isCurrent) Navigator.pop(context);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
+        title: Text(widget.title),
+        content: SizedBox(
+          width: 380,
+          child: Form(
+            key: _form,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ...widget.fields,
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: Gap.m),
+                  child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          BusyButton(label: 'Save', onPressed: _save),
+        ],
+      );
 }
