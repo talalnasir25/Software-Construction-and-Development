@@ -31,7 +31,7 @@ class ProfileScreen extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(user.name, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-                Text(user.email, style: muted),
+                Text(user.email, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
                 Text(user.phone, style: muted),
               ]),
             ),

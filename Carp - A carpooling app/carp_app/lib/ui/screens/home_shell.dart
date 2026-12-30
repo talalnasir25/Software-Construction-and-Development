@@ -4,6 +4,9 @@ import '../../domain/account.dart';
 import '../../theme/app_theme.dart';
 import '../app_state.dart';
 import '../widgets/common.dart';
+import 'book_ride_screen.dart';
+import 'driver_requests_screen.dart';
+import 'my_rides_screen.dart';
 import 'profile_screen.dart';
 
 /// One tab in the bottom navigation.
@@ -16,12 +19,21 @@ class _Tab {
   final Widget page;
 }
 
+const _myRides = _Tab('My rides', Icons.receipt_long_outlined, Icons.receipt_long, MyRidesScreen());
 const _profile = _Tab('Profile', Icons.person_outline, Icons.person, ProfileScreen());
 
 /// Every role has its own tabs.
 const _tabs = {
-  Role.rider: [_profile],
-  Role.driver: [_profile],
+  Role.rider: [
+    _Tab('Book a ride', Icons.local_taxi_outlined, Icons.local_taxi, BookRideScreen()),
+    _myRides,
+    _profile,
+  ],
+  Role.driver: [
+    _Tab('Requests', Icons.inbox_outlined, Icons.inbox, DriverRequestsScreen()),
+    _myRides,
+    _profile,
+  ],
   Role.admin: [_profile],
 };
 
