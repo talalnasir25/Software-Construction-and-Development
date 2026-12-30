@@ -17,3 +17,4 @@ What is finished, how it was checked, and what comes next. The steps are describ
 | 1. Save the carpool version | Done | Tag `carpool-demo` opens the old code, work is on branch `ride-booking`, nothing pushed |
 | 2. Database on D: | Done | PostgreSQL 18.7 runs without admin rights on port 5433. A test row was still there after a stop and a start. Only this PC can connect, and a wrong password is refused |
 | 3. Smallest backend | Done | `start.cmd` starts database and backend, `/health` reads 82 places from the database. A second start does no harm, `stop.cmd` leaves nothing running, and a blocked port gives a clear message |
+| 4. First APK | Done | The signed APK (52 MB) runs on the virtual phone and shows "82 places" from the database. A nonsense address and a wrong address give a clear message. Changing the address works without a new APK and is remembered after a restart. 8 of 8 checks passed |
