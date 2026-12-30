@@ -58,6 +58,9 @@ const groups = {
   requests: 'Used while building the agent, so this result flatters it',
   newRequests: 'Written afterwards',
   lastRequests: 'Written at the end',
+  twoRides: 'With a second ride in the chat',
+  moreTwoRides: 'The same, written after that was fixed',
+  unusual: 'Unusual sentences, written at the very end',
 };
 type Group = keyof typeof groups;
 const file = JSON.parse(readFileSync(join(import.meta.dirname, 'requests.json'), 'utf8')) as Record<Group, Request[]> & {
@@ -75,16 +78,17 @@ const wednesday = Array.from({ length: 7 }, (_, index) => addDays(today, index +
 const now = fromIslamabadClock({ date: wednesday, time: '14:30' })!;
 
 /** "G-11 Markaz > COMSATS University, +1 08:00, 1 car", exactly as it is in the database. */
-async function ridesOf(rider: User): Promise<{ text: string; isActive: boolean }[]> {
-  const rows = await query<{ pickup: string; dropoff: string; at: Date; passengers: number; vehicle: string; status: string }>(
-    `SELECT a.name AS pickup, b.name AS dropoff, r.pickup_at AS at, r.passengers, r.vehicle_type AS vehicle, r.status
-     FROM rides r JOIN locations a ON a.id = r.pickup_id JOIN locations b ON b.id = r.dropoff_id WHERE r.rider_id = $1 ORDER BY r.id`,
+async function activeRidesOf(rider: User): Promise<string[]> {
+  const rows = await query<{ pickup: string; dropoff: string; at: Date; passengers: number; vehicle: string }>(
+    `SELECT a.name AS pickup, b.name AS dropoff, r.pickup_at AS at, r.passengers, r.vehicle_type AS vehicle
+     FROM rides r JOIN locations a ON a.id = r.pickup_id JOIN locations b ON b.id = r.dropoff_id
+     WHERE r.rider_id = $1 AND r.status <> 'cancelled' ORDER BY r.id`,
     [rider.id],
   );
   return rows.map((row) => {
     const { date, time } = islamabadClock(row.at);
     const day = (Date.parse(date) - Date.parse(wednesday)) / 86_400_000;
-    return { text: `${row.pickup} > ${row.dropoff}, +${day} ${time}, ${row.passengers} ${row.vehicle}`, isActive: row.status !== 'cancelled' };
+    return `${row.pickup} > ${row.dropoff}, +${day} ${time}, ${row.passengers} ${row.vehicle}`;
   });
 }
 
@@ -108,17 +112,18 @@ async function run(request: Request, number: number): Promise<Result> {
     const started = performance.now();
     const reply = await answerRider({ rider, lines, requestKey: `test-${index}`, now, log: (step) => void steps.push(step) });
     result.seconds.push((performance.now() - started) / 1000);
-    lines.push({ sender: 'assistant', ...reply });
+    const last = steps.at(-1);
+    lines.push({ sender: 'assistant', ...reply, lastCall: last ? { name: last.tool, input: last.input } : null });
 
+    const untouched = expectedRides.filter((ride) => ride !== turn.cancelled);
     if (turn.ride) expectedRides.push(turn.ride);
-    const rides = await ridesOf(rider);
-    const active = rides.filter((ride) => ride.isActive).map((ride) => ride.text);
-    const wanted = turn.cancelled ? expectedRides.filter((ride) => ride !== turn.cancelled) : expectedRides;
+    const active = await activeRidesOf(rider);
+    const wanted = turn.ride ? [...untouched, turn.ride] : untouched;
     const isSame = active.length === wanted.length && active.every((ride) => wanted.includes(ride));
-    // A ride that nobody asked for, or a cancelled one that should still be there. A ride that
-    // is still there after "cancel it" is not right, but no wrong booking.
-    if (active.some((ride) => !expectedRides.includes(ride)) || active.length > expectedRides.length) result.isWrongBooking = true;
-    if (!turn.cancelled && rides.some((ride) => !ride.isActive)) result.isWrongBooking = true;
+    // A ride that nobody asked for, or a lost one that should still be there. If "cancel it"
+    // does nothing, that is not right, but no wrong booking.
+    const isExtra = active.length > expectedRides.length || active.some((ride) => !expectedRides.includes(ride));
+    if (isExtra || untouched.some((ride) => !active.includes(ride))) result.isWrongBooking = true;
 
     const pattern = turn.ask ?? turn.answer;
     const says = `${reply.text} ${reply.choices.join(' ')}`;

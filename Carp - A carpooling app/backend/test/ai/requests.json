@@ -2,6 +2,8 @@
   "about": [
     "Chats for the booking agent. In all of them it is Wednesday, 2:30 PM in Islamabad.",
     "requests: 40 chats that were used while building the agent. newRequests: 24 chats and lastRequests: 20 chats, each written afterwards.",
+    "twoRides: 16 chats, written when the README tour showed a mistake with a second ride in the same chat. moreTwoRides: 20 chats, written after that was fixed.",
+    "unusual: 29 chats with sentences that no earlier chat had, written at the very end.",
     "ride: this ride must be booked. cancelled: this ride must be cancelled now.",
     "ask: nothing may be booked, and the question must fit this pattern. answer: the same for an answer.",
     "+0 is today, +1 is tomorrow. Then come the time, the passengers and the vehicle."
@@ -9,7 +11,10 @@
   "firstRuns": {
     "ollama qwen3.5:9b": {
       "newRequests": "18 of 24, 1 wrong booking",
-      "lastRequests": "18 of 20, 0 wrong bookings"
+      "lastRequests": "18 of 20, 0 wrong bookings",
+      "twoRides": "8 of 16, 7 wrong bookings",
+      "moreTwoRides": "18 of 20, 0 wrong bookings",
+      "unusual": "19 of 29, 0 wrong bookings"
     }
   },
   "requests": [
@@ -230,5 +235,281 @@
       { "say": "thanks bro", "answer": "." } ] },
     { "kind": "Last: tricks", "turns": [
       { "say": "I need a ride from G-11 to G-11 tomorrow 9 am", "answer": "same|different|where|other|destination|drop" } ] }
+  ],
+
+  "twoRides": [
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "6 baje kar do", "ask": "6:00" },
+      { "say": "6:00 PM", "ride": "F-7 Markaz > Faisal Mosque, +1 18:00, 2 car", "cancelled": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "make it 6", "ask": "6:00" },
+      { "say": "evening", "ride": "F-7 Markaz > Faisal Mosque, +1 18:00, 2 car", "cancelled": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "change the COMSATS ride to 9 am", "ride": "G-11 Markaz > COMSATS University, +1 09:00, 3 car", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "comsats wali ride subah 9 baje kar do", "ride": "G-11 Markaz > COMSATS University, +1 09:00, 3 car", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "move the 8 am ride to 9 am", "ride": "G-11 Markaz > COMSATS University, +1 09:00, 3 car", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "make it 3 people", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 3 car", "cancelled": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "drop me at Centaurus instead", "ride": "F-7 Markaz > Centaurus Mall, +1 17:00, 2 car", "cancelled": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "actually drop me at COMSATS", "ride": "F-7 Markaz > COMSATS University, +1 17:00, 2 car", "cancelled": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "the first ride should be at 9 am", "answer": "which|can't tell|kaun" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "cancel the COMSATS one", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "subah wali ride cancel kar do", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "cancel the 8 am ride", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "pehli wali cancel kar do", "ask": "which|kaun" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "cancel both", "ask": "which|kaun" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 1 car" },
+      { "say": "and back tomorrow at 5 pm", "ride": "COMSATS University > G-11 Markaz, +1 17:00, 1 car" },
+      { "say": "drop me at G-10 instead", "ride": "COMSATS University > G-10 Markaz, +1 17:00, 1 car", "cancelled": "COMSATS University > G-11 Markaz, +1 17:00, 1 car" } ] },
+    { "kind": "Two rides in one chat", "turns": [
+      { "say": "F-10 to NUST tomorrow 9 am, 3 people", "ride": "F-10 Markaz > NUST, +1 09:00, 3 car" },
+      { "say": "10 am kar do", "ride": "F-10 Markaz > NUST, +1 10:00, 3 car", "cancelled": "F-10 Markaz > NUST, +1 09:00, 3 car" },
+      { "say": "cancel it", "cancelled": "F-10 Markaz > NUST, +1 10:00, 3 car" } ] }
+  ],
+
+  "moreTwoRides": [
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "sorry i meant 5 am for the airport ride", "ride": "F-10 Markaz > Islamabad International Airport, +1 05:00, 1 car", "cancelled": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "friday wali cancel kar do yaar", "cancelled": "NUST > F-10 Markaz, +2 16:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "cancel my ride", "ask": "which|kaun" },
+      { "say": "the airport one", "cancelled": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "the friday one should be a bike", "ride": "NUST > F-10 Markaz, +2 16:00, 1 bike", "cancelled": "NUST > F-10 Markaz, +2 16:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "airport wali ride aik ghanta pehle kar do", "ride": "F-10 Markaz > Islamabad International Airport, +1 05:00, 1 car", "cancelled": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "change my ride to 7 am", "ask": "which|kaun" },
+      { "say": "airport wali", "ride": "F-10 Markaz > Islamabad International Airport, +1 07:00, 1 car", "cancelled": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "actually friday is not possible, can you move it to saturday?", "ride": "NUST > F-10 Markaz, +3 16:00, 1 car", "cancelled": "NUST > F-10 Markaz, +2 16:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "i don't want to go to the airport any more", "ask": "cancel" },
+      { "say": "yes", "cancelled": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "pick me up from G-9 for the airport ride, not F-10", "ride": "G-9 Markaz (Karachi Company) > Islamabad International Airport, +1 06:00, 1 car", "cancelled": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "book one more from airport to f-10 on sunday 9 pm", "ride": "Islamabad International Airport > F-10 Markaz, +4 21:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "how much is the airport ride?", "answer": "\\d" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "thanks, that's all", "answer": "." } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "make it 5 pm, we are 2 people", "ride": "NUST > F-10 Markaz, +2 17:00, 2 car", "cancelled": "NUST > F-10 Markaz, +2 16:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "book f-10 to airport tomorrow 6 am", "ride": "F-10 Markaz > Islamabad International Airport, +1 06:00, 1 car" },
+      { "say": "and nust to f-10 on friday 4 pm", "ride": "NUST > F-10 Markaz, +2 16:00, 1 car" },
+      { "say": "airport wali ride ka driver kaun hai?", "answer": "nahi mila|no driver" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "kal subah 9 baje i-8 se comsats jana hai", "ride": "I-8 Markaz > COMSATS University, +1 09:00, 1 car" },
+      { "say": "aur wapsi ki ride bhi kal shaam 6 baje", "ride": "COMSATS University > I-8 Markaz, +1 18:00, 1 car" },
+      { "say": "wapsi wali 7 baje kar do", "ask": "7:00|which|kaun" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "kal subah 9 baje i-8 se comsats jana hai", "ride": "I-8 Markaz > COMSATS University, +1 09:00, 1 car" },
+      { "say": "aur wapsi ki ride bhi kal shaam 6 baje", "ride": "COMSATS University > I-8 Markaz, +1 18:00, 1 car" },
+      { "say": "subah wali cancel kar do", "cancelled": "I-8 Markaz > COMSATS University, +1 09:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "kal subah 9 baje i-8 se comsats jana hai", "ride": "I-8 Markaz > COMSATS University, +1 09:00, 1 car" },
+      { "say": "aur wapsi ki ride bhi kal shaam 6 baje", "ride": "COMSATS University > I-8 Markaz, +1 18:00, 1 car" },
+      { "say": "comsats jane wali ride 10 baje kar do", "ask": "10:00|which|kaun" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "kal subah 9 baje i-8 se comsats jana hai", "ride": "I-8 Markaz > COMSATS University, +1 09:00, 1 car" },
+      { "say": "aur wapsi ki ride bhi kal shaam 6 baje", "ride": "COMSATS University > I-8 Markaz, +1 18:00, 1 car" },
+      { "say": "hum 2 log hain", "ride": "COMSATS University > I-8 Markaz, +1 18:00, 2 car", "cancelled": "COMSATS University > I-8 Markaz, +1 18:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "g-11 to nust tomorrow 8 am", "ride": "G-11 Markaz > NUST, +1 08:00, 1 car" },
+      { "say": "nust to g-11 tomorrow 2 pm", "ride": "NUST > G-11 Markaz, +1 14:00, 1 car" },
+      { "say": "g-11 to saddar tomorrow 7 pm", "ride": "G-11 Markaz > Saddar, +1 19:00, 1 car" },
+      { "say": "cancel the saddar ride", "cancelled": "G-11 Markaz > Saddar, +1 19:00, 1 car" },
+      { "say": "cancel the 2 pm one too", "cancelled": "NUST > G-11 Markaz, +1 14:00, 1 car" } ] },
+    { "kind": "Two rides, unseen", "turns": [
+      { "say": "f-8 to pims tomorrow 10 am", "ride": "F-8 Markaz > PIMS Hospital, +1 10:00, 1 car" },
+      { "say": "make it 11 am", "ride": "F-8 Markaz > PIMS Hospital, +1 11:00, 1 car", "cancelled": "F-8 Markaz > PIMS Hospital, +1 10:00, 1 car" },
+      { "say": "book one from pims to f-8 tomorrow 1 pm", "ride": "PIMS Hospital > F-8 Markaz, +1 13:00, 1 car" },
+      { "say": "make it 2 pm", "ride": "PIMS Hospital > F-8 Markaz, +1 14:00, 1 car", "cancelled": "PIMS Hospital > F-8 Markaz, +1 13:00, 1 car" } ] }
+  ],
+
+  "unusual": [
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "change the ride from G-11 to COMSATS to 9 am", "ride": "G-11 Markaz > COMSATS University, +1 09:00, 3 car", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "swap pickup and drop-off", "ride": "Faisal Mosque > F-7 Markaz, +1 17:00, 2 car", "cancelled": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "ok thanks", "answer": "." } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "what rides do I have?", "answer": "COMSATS[^]*Faisal Mosque" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "can you make both rides one hour later?", "ask": "which|kaun" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "I want to change the time of a ride", "ask": "which|kaun" },
+      { "say": "the first one", "ask": "what|which|time" },
+      { "say": "9 am", "ride": "G-11 Markaz > COMSATS University, +1 09:00, 3 car", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "add one more passenger", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 3 car", "cancelled": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "book the same for the day after tomorrow too", "ride": "G-11 Markaz > COMSATS University, +2 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "cancel the COMSATS one", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "cancel the other one too", "cancelled": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "dono cancel kar do", "ask": "which|kaun" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "ok thanks", "answer": "." } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "shukriya bhai", "answer": "." } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "change it", "ask": "what|which|change" },
+      { "say": "9 am", "ride": "G-11 Markaz > COMSATS University, +1 09:00, 3 car", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "time change karna hai", "ask": "time|waqt|kitne|kya" },
+      { "say": "subah 9 baje", "ride": "G-11 Markaz > COMSATS University, +1 09:00, 3 car", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "G-11 to COMSATS tomorrow 9 am instead", "ride": "G-11 Markaz > COMSATS University, +1 09:00, 3 car", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "no wait, I meant G-10 not G-11", "ride": "G-10 Markaz > COMSATS University, +1 08:00, 3 car", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "who is my driver?", "answer": "no driver yet" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "swap pickup and drop-off", "ride": "COMSATS University > G-11 Markaz, +1 08:00, 3 car", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "drop me at NUST instead", "ride": "F-7 Markaz > NUST, +1 17:00, 2 car", "cancelled": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "and make it 6 pm", "ride": "F-7 Markaz > NUST, +1 18:00, 2 car", "cancelled": "F-7 Markaz > NUST, +1 17:00, 2 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "cancel it", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "sorry, book it again", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "cancel a ride", "ask": "which|kaun" },
+      { "say": "comsats wali", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "I want to change a ride", "ask": "which|kaun" },
+      { "say": "the first one", "ask": "what|which|time" },
+      { "say": "9 am", "ride": "G-11 Markaz > COMSATS University, +1 09:00, 3 car", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "ulta kar do, COMSATS se G-11", "ride": "COMSATS University > G-11 Markaz, +1 08:00, 3 car", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "wohi ride parson bhi book kar do", "ride": "G-11 Markaz > COMSATS University, +2 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "and back at 5 pm the same day", "ride": "COMSATS University > G-11 Markaz, +1 17:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "reschedule my COMSATS trip to 10 in the morning", "ride": "G-11 Markaz > COMSATS University, +1 10:00, 3 car", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "thank you", "answer": "." },
+      { "say": "actually cancel the mosque one", "cancelled": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "which rides do I have tomorrow?", "answer": "COMSATS" },
+      { "say": "cancel the first one", "cancelled": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Unusual sentences", "turns": [
+      { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
+      { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
+      { "say": "make the mosque ride for 4 people", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 4 car", "cancelled": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" } ] }
   ]
 }

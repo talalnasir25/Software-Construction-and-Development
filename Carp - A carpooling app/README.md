@@ -38,7 +38,7 @@ Any phone with Android 7 or newer works.
 
 No camera at hand? Type the address from the window into the app. It is under the button with the small server, at the top of the login page.
 
-**In another place than at home?** Run this in a terminal in this folder. It gives the PC an internet address, and the code then holds that address:
+**In another place than at home?** Right-click in this folder, choose **Open in Terminal**, and run this. It gives the PC an internet address, and the code then holds that address:
 
 ```
 .\start.cmd internet
@@ -60,7 +60,7 @@ The login page has a button for each of these four. The password is always `demo
 | Driver with a car | `kashif.gill@example.com` |
 | Driver with a motorbike | `naveed.lodhi@example.com` |
 
-The **admin** has no button, because its password is private. Open `backend\.env` with Notepad: the email is next to `ADMIN_EMAIL`, the password next to `ADMIN_PASSWORD`.
+The **admin** has no button, because its password is private. The email is `admin@example.com`. For the password, open `backend\.env` with Notepad: it is next to `ADMIN_PASSWORD`.
 
 New riders and drivers can also sign up in the app.
 
@@ -68,13 +68,13 @@ New riders and drivers can also sign up in the app.
 
 1. Close games and other heavy programs. The AI needs almost the whole graphics card.
 2. Run `scripts\demo-data.cmd` for fresh data. Rides have dates, so old demo data looks empty after a few days. **This deletes all accounts and rides.**
-3. Run `start.cmd` (or `start.cmd internet`) and wait for "AI: ready".
+3. Run `start.cmd` (or `.\start.cmd internet`) and wait for "AI: ready".
 4. Connect the phone and book one ride as a test.
 
 A tour that shows everything:
 
 1. Log in as rider Ayesha. In **Chat**, write `I need a ride from G-11 to COMSATS tomorrow at 8`, then tap **8:00 AM**.
-2. Try Roman Urdu: `kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log`. Then change it with `6 baje kar do`, or cancel it with `cancel kar do`.
+2. Try Roman Urdu: `kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log`. Then change it: `6 baje kar do`, and tap **6:00 PM**. Then cancel it: `cancel kar do`.
 3. Log out and log in as driver Kashif. Accept the ride, start it and complete it.
 4. Log in as admin and open **Overview**, **Rides** and **Users**.
 
@@ -88,8 +88,8 @@ A tour that shows everything:
 | "Chat booking isn't available right now" | Wait 2 minutes after the start. If it stays, close games and heavy programs, then run `stop.cmd` and `start.cmd`. The form always works |
 | The driver sees no requests | Is the switch at the top on? A driver only sees rides that fit the vehicle, and none within an hour of a ride that is already accepted. After a few days, load fresh demo data |
 | "Another program is already using port 3000" | Close that program, or change `PORT` in `backend\.env` |
-| `start.cmd internet` ends with a message about Cloudflare | Try again later. At home, the normal `start.cmd` works without it |
-| The internet address worked and then stopped | The PC slept, lost its internet or was restarted. Run `start.cmd internet` again and scan the new code |
+| `.\start.cmd internet` shows a message about Cloudflare | Try again later. At home, the normal `start.cmd` works without it |
+| The internet address worked and then stopped | The PC slept, lost its internet or was restarted. Run `.\start.cmd internet` again and scan the new code |
 | "Too many wrong tries" | Wait 15 minutes, or run `stop.cmd` and `start.cmd` |
 | Power cut | Switch the PC on and run `start.cmd`. Saved rides are still there |
 
@@ -135,18 +135,18 @@ To look at the real data, for example at the newest rides:
 | Command | What it does |
 |---|---|
 | `scripts\build-apk.cmd` | Builds the app and saves it as `D:\SCD-Mobile-App\APK\Carp.apk`. Takes 2 to 5 minutes. Run `stop.cmd` first, because it needs a lot of memory |
-| `npm test` in `backend` | 83 tests of the backend, in about 20 seconds. They use their own database. Carp must be running |
-| `npm run test:ai` in `backend` | Sends 84 chats to the real AI and saves the result in `docs\ai-test`. Takes about 10 minutes |
+| `npm test` in `backend` | 113 tests of the backend, in about 25 seconds. They use their own database. Carp must be running |
+| `npm run test:ai` in `backend` | Sends 149 chats to the real AI and saves the result in `docs\ai-test`. Takes about 10 minutes |
 
 **Keep a copy of `tools\signing` and `carp_app\android\key.properties`.** They sign the APK. Without them, a new version can't be installed over the old one.
 
 ## Set it up on another PC
 
-You need Windows 11, 16 GB of memory and about 25 GB of space. The AI model needs a graphics card with 8 GB. Without one, set `AI_PROVIDER=off` in `backend\.env` and use the form.
+You need Windows 11, 16 GB of memory and about 12 GB of free space, or 30 GB if you also want to build the APK there. The AI model needs a graphics card with 8 GB. Without one, set `AI_PROVIDER=off` in `backend\.env` and use the form.
 
-1. Create a folder, for example `D:\SCD-Mobile-App`, and clone this repository into it as `code`:
+1. Create a folder, for example `D:\SCD-Mobile-App`, and copy the folder `code` of this PC into it, for example with a USB stick. Once the branch `ride-booking` is on GitHub, you can clone it instead:
    ```
-   git clone https://github.com/talalnasir25/Software-Construction-and-Development D:\SCD-Mobile-App\code
+   git clone -b ride-booking https://github.com/talalnasir25/Software-Construction-and-Development D:\SCD-Mobile-App\code
    ```
 2. Install [Node.js 24](https://nodejs.org) or newer.
 3. Create the folder `D:\SCD-Mobile-App\tools` and put these programs into it. The first two are needed.

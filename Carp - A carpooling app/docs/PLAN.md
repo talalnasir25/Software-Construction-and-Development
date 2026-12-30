@@ -251,6 +251,7 @@ The agent never sees the database. It also never chooses whose account to use: e
 5. If everything is clear, the AI calls `create_booking`. The backend checks it and saves it.
 6. If the AI only talks although everything is clear, the backend asks it again and lets it answer only with a filled-in form. The form goes through the same checks as a tool.
 7. The backend writes the "booked" sentence and the ride card from the saved row, with a Cancel button. **The AI's words alone can never show a ride as booked.**
+8. When the rider answers a question that has buttons, the backend goes on by itself, without the AI. It also understands typed answers, such as "subah", "the airport one" or "yes".
 
 Your example:
 
@@ -262,6 +263,8 @@ Your example:
 Your rules say that the agent books by itself, and also that it asks when 8 could be AM or PM. So for this exact sentence it asks once, then books.
 
 The backend checks AM/PM itself. If the rider never wrote AM, PM, "subah", "shaam", "raat" or something similar, `create_booking` refuses, even if the AI guessed.
+
+**Several rides:** the backend also decides which ride is meant, not the AI. "Cancel the 8 am ride" and "comsats wali 9 baje kar do" name one, and "it" is the ride that was booked last in this chat. If the words fit no ride or more than one, it asks. In a change, everything that the rider does not mention stays as it was.
 
 ### 7.4 Checks for every booking, from the form or the AI
 
@@ -280,6 +283,7 @@ The backend checks AM/PM itself. If the rider never wrote AM, PM, "subah", "shaa
 | Place not found | It shows the closest places, or says it doesn't know this one |
 | Time has passed | It says so and asks for a new time |
 | Same ride already booked | It shows the existing booking |
+| It is not clear which ride to change or cancel | "Which ride should I cancel?", with one button per ride |
 | No driver is free at that time | It says so. The request stays open for drivers (assuming) |
 | The AI uses a tool wrongly | The backend refuses and tells it why. It may correct itself twice |
 | The AI claims "booked" but nothing was saved | The backend replaces that message |
@@ -376,7 +380,7 @@ My estimate for all steps is 3 to 5 hours of my time. About 9 GB of downloads ru
 
 **Step 11. The booking agent**
 - Goal: a chat message becomes a real booking.
-- Files: `backend/src/ai/agent.ts`, `tools.ts`, `instructions.md`, `time-check.ts`, `routes.ts`
+- Files: `backend/src/ai/agent.ts`, `tools.ts`, `instructions.md`, `time-check.ts`, `which-ride.ts`, `buttons.ts`, `routes.ts`
 - Done when: your example asks "8 AM or 8 PM?" and then creates a row in `rides`. The 40 test requests reach the pass mark in 7.1. With the AI off, the backend points to the form.
 
 **Step 12. Chat screen**
@@ -462,7 +466,9 @@ These wait for your documents: business model details, your own user flows and U
 |---|---|---|
 | 6 tools for the AI | 7, with `change_booking` | Riders write "make it 9". Without this tool, the AI booked a second ride or only said that it changed something |
 | The AI answers or uses a tool | If it only talks, it has to fill in a form (7.3) | The local AI often wrote "I am booking your ride" without doing it |
-| 40 test chats | 84 | Every mistake that I found became a new test |
+| The AI knows which ride the rider means | The backend finds it out from the rider's words (7.3) | With two rides in one chat, the AI often changed the wrong one |
+| Every message goes to the AI | Answers to a question with buttons don't (7.3) | It is faster, and the AI has nothing to add there |
+| 40 test chats | 149 | Every mistake that I found became a new test |
 | `providers/gemini.ts` | Not built | There was no Gemini key |
 | A test with two real AI providers | The local AI, and a scripted one in the tests | The same reason |
 | Internet tunnel | Built, but Cloudflare does not switch the address on | See [BLOCKED.md](BLOCKED.md) |

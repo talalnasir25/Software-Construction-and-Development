@@ -24,7 +24,7 @@ export function languageOf(text: string, earlier = ''): Language {
 export const clockText = (hour: number, minute: number): string => `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour % 24 < 12 ? 'AM' : 'PM'}`;
 const rupees = (amount: number): string => `Rs ${amount.toLocaleString('en-US')}`;
 
-/** "tomorrow (Fri, 1 Jan) at 8:00 AM" */
+/** "tomorrow (Fri 1 Jan) at 8:00 AM" */
 function whenText(moment: Date, language: Language, now = new Date()): string {
   const { date, time } = islamabadClock(moment);
   const [hour, minute] = time.split(':').map(Number) as [number, number];
@@ -35,8 +35,8 @@ function whenText(moment: Date, language: Language, now = new Date()): string {
   return language === 'urdu' ? `${shownDay} ${clockText(hour, minute)}` : `${shownDay} at ${clockText(hour, minute)}`;
 }
 
-/** "G-11 Markaz to NUST, tomorrow (Fri, 1 Jan) at 8:00 AM" */
-const routeText = ({ pickup, dropoff, pickupAt }: Ride, language: Language): string =>
+/** "G-11 Markaz to NUST, tomorrow (Fri 1 Jan) at 8:00 AM" */
+export const routeText = ({ pickup, dropoff, pickupAt }: Ride, language: Language): string =>
   `${pickup.name} ${language === 'urdu' ? 'se' : 'to'} ${dropoff.name}, ${whenText(pickupAt, language)}`;
 
 /** One line with everything about a ride. */
@@ -120,7 +120,14 @@ export const phrases = {
   }),
   noPickup: () => ({ english: 'Where should the driver pick you up?', urdu: 'Driver aap ko kahan se le?' }),
   noDropoff: () => ({ english: 'Where do you want to go?', urdu: 'Aap ko kahan jana hai?' }),
-  whichRide: () => ({ english: 'Which ride should I cancel?', urdu: 'Kaun si ride cancel karun?' }),
+  whichToCancel: (wantsAll: boolean) => ({
+    english: wantsAll ? 'I can cancel one ride at a time. Which one first?' : 'Which ride should I cancel?',
+    urdu: wantsAll ? 'Main ek waqt mein ek ride cancel kar sakta hoon. Pehle kaun si?' : 'Kaun si ride cancel karun?',
+  }),
+  whichToChange: (wantsAll: boolean) => ({
+    english: wantsAll ? 'I can change one ride at a time. Which one first?' : 'Which ride should I change?',
+    urdu: wantsAll ? 'Main ek waqt mein ek ride badal sakta hoon. Pehle kaun si?' : 'Kaun si ride badalni hai?',
+  }),
   notCancelled: () => ({
     english: 'Nothing was cancelled. Tell me which ride to cancel, or do it in My rides.',
     urdu: 'Koi ride cancel nahi hui. Batayein kaun si cancel karun, ya My rides mein khud kar lein.',
@@ -129,14 +136,11 @@ export const phrases = {
     english: 'Nothing was changed. Tell me what should be different, for example: make it 9:00 AM.',
     urdu: 'Kuch tabdeel nahi hua. Batayein kya badalna hai, maslan: subah 9 baje kar do.',
   }),
-  changeWhich: () => ({
-    english: "I can't tell which ride you mean. Please cancel it in My rides and book a new one.",
-    urdu: 'Pata nahi chala kaun si ride. My rides mein usay cancel kar ke nayi book kar lein.',
-  }),
   tooLateToChange: () => ({
     english: "A driver has already accepted this ride, so I can't change it. You can cancel it and book a new one.",
     urdu: 'Driver yeh ride accept kar chuka hai, is liye tabdeel nahi ho sakti. Aap cancel kar ke nayi book kar sakte hain.',
   }),
+  welcome: () => ({ english: "You're welcome!", urdu: 'Koi baat nahi!' }),
   sayItAgain: () => ({
     english: 'Nothing is booked yet. Please tell me the pickup, the drop-off, the day and the time, for example: G-11 to COMSATS tomorrow 8 AM.',
     urdu: 'Abhi koi ride book nahi hui. Mujhe pickup, drop-off, din aur waqt batayein, maslan: G-11 se COMSATS kal subah 8 baje.',

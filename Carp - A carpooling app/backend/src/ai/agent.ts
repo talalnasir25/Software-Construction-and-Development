@@ -10,11 +10,12 @@ import { allPlaces } from '../locations/places.ts';
 import { placesIn } from '../locations/search.ts';
 import { findRide, ridesOf } from '../rides/rides.ts';
 import type { User } from '../users/users.ts';
+import { buttonMeant } from './buttons.ts';
 import { languageOf, phrases, type Language } from './phrases.ts';
 import { aiProvider, type AiMessage, type ToolCall, type ToolSpec } from './provider.ts';
-import { saysTime, saysWhen } from './time-check.ts';
-import { calendarFor, callsFrom, forms, runTool, toolSpecs, type Reply, type ToolContext } from './tools.ts';
-import { asksAboutRides, asksForPrice, asksForWayBack, asksNeedlessly, asksToCancel, givesUp, isAsking, isYes, soundsLikeChange } from './words.ts';
+import { clockIn, saysMoreThanTime, saysTime, saysWhen } from './time-check.ts';
+import { calendarFor, callsFrom, forms, runTool, toolSpecs, type Reply, type ToolContext, type ToolOutcome } from './tools.ts';
+import { asksAboutRides, asksForPrice, asksForWayBack, asksNeedlessly, asksToCancel, asksToSwap, asksWhichRide, givesUp, isAsking, isThanks, soundsLikeChange } from './words.ts';
 
 const instructions = readFileSync(join(import.meta.dirname, 'instructions.md'), 'utf8');
 const maxRounds = 8;
@@ -26,6 +27,7 @@ export interface ChatLine {
   text: string;
   choices: string[]; // the buttons below it
   rideId: number | null; // the ride that this line booked or cancelled
+  lastCall?: ToolCall | null; // the last tool that ran for this answer
 }
 
 export interface ToolStep {
@@ -47,7 +49,25 @@ export interface Turn {
 
 export async function answerRider(turn: Turn): Promise<Reply> {
   const provider = aiProvider();
-  const context = contextOf(turn);
+  const context = await contextOf(turn);
+
+  /** Runs a tool and keeps a record of it. */
+  const use = async ({ name, input }: ToolCall, model: string): Promise<ToolOutcome> => {
+    const started = performance.now();
+    const outcome = await runTool(name, input, context);
+    const milliseconds = Math.round(performance.now() - started);
+    await turn.log({ tool: name, input, result: outcome.result, succeeded: outcome.succeeded, milliseconds, model });
+    return outcome;
+  };
+
+  const answered = answeredCall(turn, context);
+  if (answered) {
+    const { reply } = await use(answered, 'no AI');
+    if (reply) return reply;
+  }
+  const say = (phrase: Record<Language, string>) => reply(phrase[context.language]);
+  if (isThanks(turn.lines.at(-1)!.text) && turn.lines.at(-2)?.text.includes('?') === false) return say(phrases.welcome());
+
   const facts = await factsIn(context);
   const messages: AiMessage[] = turn.lines.map((line) => ({ role: line.sender === 'rider' ? 'user' : 'assistant', text: line.text }));
   const newest = messages.length - 1;
@@ -57,7 +77,6 @@ export async function answerRider(turn: Turn): Promise<Reply> {
     tools: toolSpecs,
     signal: AbortSignal.timeout(maxSeconds * 1000),
   };
-  const say = (phrase: Record<Language, string>) => reply(phrase[context.language]);
   const usedTools: string[] = [];
   let choices: string[] = [];
   let mistakes = 0;
@@ -66,25 +85,27 @@ export async function answerRider(turn: Turn): Promise<Reply> {
 
   /** The AI only talks. If the rider's wish is clear, it has to act instead. */
   const actInstead = async (text: string): Promise<ToolCall[]> => {
-    const fillIn = async (form: ToolSpec) => callsFrom((await provider.ask({ ...request, form })).toolCalls); // can't be answered with talk
+    // A form can't be answered with talk. In it, the AI can still say that the rider wants something else.
+    const fillIn = async (form: ToolSpec) => callsFrom((await provider.ask({ ...request, form })).toolCalls.filter((call) => call.name === form.name));
     const asks = isAsking(text);
-    if (facts.wantsToCancel && (claim === 'cancelled' || !asks)) return [{ name: 'cancel_booking', input: {} }];
-    if (facts.asksAboutRides && !asks && !usedTools.length) return [{ name: 'list_my_bookings', input: {} }];
+    if (facts.wantsToCancel && (claim === 'cancelled' || !asks || asksWhichRide(text))) return [{ name: 'cancel_booking', input: {} }];
+    if (facts.asksAboutRides && !usedTools.length) return [{ name: 'list_my_bookings', input: {} }];
 
     const hasOnlyLooked = !choices.length && !mistakes && !usedTools.some((tool) => tool.includes('booking'));
     if (hasOnlyLooked) {
-      if (facts.isComplete && (claim || !text || asks)) return fillIn(forms.ride);
-      if (facts.hasOpenRide && (claim === 'changed' || (facts.soundsLikeChange && !asks))) return fillIn(forms.change);
+      if (facts.isComplete) return fillIn(forms.ride);
+      if (facts.hasOpenRide && (claim === 'changed' || (facts.soundsLikeChange && (!asks || asksWhichRide(text))))) return fillIn(forms.change);
       if (facts.hasDetails && asksNeedlessly(text)) return fillIn(forms.ride);
     }
-    return claim === 'price' && facts.hasPlaces ? fillIn(forms.price) : [];
+    const needsPrice = claim === 'price' || (facts.wantsPrice && !usedTools.includes('estimate_fare'));
+    return needsPrice && facts.hasPlaces ? fillIn(forms.price) : [];
   };
 
   for (let round = 0; round < maxRounds && mistakes < maxMistakes; round++) {
     let { text, toolCalls } = await provider.ask(request);
 
     if (!toolCalls.length) {
-      if (usedTools.includes('list_my_bookings') && !text.includes('?')) {
+      if (usedTools.includes('list_my_bookings') && (facts.asksAboutRides || !text.includes('?'))) {
         const rides = await ridesOf(turn.rider, 'upcoming');
         return say(rides.length ? phrases.yourRides(rides) : phrases.noRides());
       }
@@ -104,16 +125,13 @@ export async function answerRider(turn: Turn): Promise<Reply> {
 
     messages.push({ role: 'assistant', text, toolCalls });
     choices = [];
-    for (const { name, input } of toolCalls) {
-      const started = performance.now();
-      const outcome = await runTool(name, input, context);
-      const milliseconds = Math.round(performance.now() - started);
-      await turn.log({ tool: name, input, result: outcome.result, succeeded: outcome.succeeded, milliseconds, model: provider.name });
+    for (const call of toolCalls) {
+      const outcome = await use(call, provider.name);
       if (outcome.reply) return outcome.reply;
       if (!outcome.succeeded) mistakes += 1;
-      usedTools.push(name);
+      usedTools.push(call.name);
       choices.push(...(outcome.choices ?? []));
-      messages.push({ role: 'tool', tool: name, result: JSON.stringify(outcome.result) });
+      messages.push({ role: 'tool', tool: call.name, result: JSON.stringify(outcome.result) });
     }
   }
   if (claim === 'cancelled') return say(phrases.notCancelled());
@@ -139,15 +157,15 @@ const correction =
 
 // ------------------------------------------------------- Before the AI is asked
 
-function contextOf({ rider, lines, requestKey, now }: Turn): ToolContext {
+async function contextOf({ rider, lines, requestKey, now }: Turn): Promise<ToolContext> {
   // A new request starts after the last ride that was booked or cancelled. So "book the
   // return ride too" never takes over the old time by itself.
   const lastRide = lines.findLastIndex((line) => line.rideId !== null);
+  const places = await allPlaces();
   const words = lines.slice(lastRide + 1).flatMap((line, index, all) => {
     if (line.sender !== 'rider') return [];
-    // "Should I book it for tomorrow?" has one button. "Yes" means the same as pressing it.
-    const choices = all[index - 1]?.choices ?? [];
-    return choices.length === 1 && isYes(line.text) ? choices : [line.text];
+    // "Yes" or "the airport one" means the same as pressing that button.
+    return [buttonMeant(line.text, all[index - 1]?.choices ?? [], places, now) ?? line.text];
   });
   return {
     rider,
@@ -155,16 +173,31 @@ function contextOf({ rider, lines, requestKey, now }: Turn): ToolContext {
     words,
     chat: lines.map((line) => line.text).join('\n'),
     lastRideId: lines[lastRide]?.rideId ?? null,
+    isListShown: lines.at(-2)?.lastCall?.name === 'list_my_bookings',
     language: languageOf(words.join(' '), lines.filter((line) => line.sender === 'rider').map((line) => line.text).join(' ')),
     now,
   };
+}
+
+/**
+ * The rider has answered a question that has buttons. Then the same tool runs again with that answer.
+ * The AI has nothing to add here, it could only get it wrong.
+ */
+function answeredCall({ lines, now }: Turn, { words }: ToolContext): ToolCall | null {
+  const { lastCall, choices = [] } = lines.at(-2) ?? {};
+  const answer = words.at(-1);
+  if (!lastCall || !answer || !choices.includes(answer)) return null;
+  if (!['create_booking', 'change_booking', 'cancel_booking'].includes(lastCall.name)) return null;
+  const when = saysMoreThanTime(answer) ? {} : clockIn(answer, now); // "8:00 PM", but not a ride at 8:00 PM
+  return { name: lastCall.name, input: { ...(lastCall.input as object), ...when } };
 }
 
 /** What the backend sees in the rider's words by itself. */
 async function factsIn({ words, language, lastRideId }: ToolContext) {
   const text = words.join(' ');
   const newest = words.at(-1) ?? '';
-  const places = placesIn(text, await allPlaces()).length;
+  const placesInText = async (message: string) => placesIn(message, await allPlaces()).length;
+  const places = await placesInText(text);
   const hasPlaces = places >= 2;
   const lastRide = lastRideId === null ? null : await findRide(lastRideId);
   const hasOpenRide = lastRide?.status === 'requested' || lastRide?.status === 'accepted';
@@ -179,13 +212,14 @@ async function factsIn({ words, language, lastRideId }: ToolContext) {
   return {
     hints,
     hasPlaces,
+    wantsPrice,
     hasOpenRide, // the last ride in this chat can still be changed or cancelled
     /** Pickup, drop-off and time are there, and the rider doesn't just ask what it costs. */
     isComplete: (hasPlaces || (lastRide !== null && asksForWayBack(text))) && saysTime(words) && !wantsPrice,
     hasDetails: (places > 0 || saysTime(words)) && !wantsPrice,
-    soundsLikeChange: soundsLikeChange(newest) || saysWhen(newest),
+    soundsLikeChange: soundsLikeChange(newest) || asksToSwap(newest) || saysWhen(newest),
     wantsToCancel: asksToCancel(newest) || (hasOpenRide && givesUp(newest)),
-    asksAboutRides: asksAboutRides(newest) && !places,
+    asksAboutRides: asksAboutRides(newest) && !(await placesInText(newest)),
   };
 }
 

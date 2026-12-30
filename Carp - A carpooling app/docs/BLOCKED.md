@@ -6,17 +6,19 @@ What could not be finished during the night of 31 December 2026, and what it nee
 
 **Problem:** `start.cmd internet` gets an address from Cloudflare, but the address does not work. Cloudflare's own name servers say that it does not exist, and opening it gives their "Error 1016". The connection from this PC to Cloudflare is fine, and their status page shows no matching problem.
 
-**What I tried:** five tunnels between 2:47 and 3:05 AM, with both connection types (QUIC and HTTP/2), over IPv4 and IPv6, waiting up to 4 minutes. None became reachable.
+**What I tried:** eight tunnels between 2:47 and 4:31 AM, with the newest version of their program and an older one, both connection types (QUIC and HTTP/2), over IPv4 and IPv6, waiting up to 4 minutes. None became reachable.
 
 **What works without it:** a phone on the same Wi-Fi as this PC, and a phone on a USB cable.
 
-**What to do:** run `start.cmd internet` again later. It checks the address before it shows it, so if it prints "Internet: on.", the address works. If it still fails before the demo, these are the other ways. Each needs your decision:
+**What to do:** run `.\start.cmd internet` again later. It checks the address before it shows it, so if it prints "Internet: on.", the address works. If it still fails before the demo, these are the other ways. I have not tried them, because each one needs your decision:
 
-| Way | Needs |
-|---|---|
-| Tailscale, with a fixed address | A free account, and their app on the phone |
-| A Cloudflare tunnel with your own name | A Cloudflare account and a domain (costs money) |
-| Bring a laptop that runs Carp, and connect the phone to the same hotspot | Setting up Carp on that laptop, see the README |
+| Way | Good | Needs |
+|---|---|---|
+| **ngrok** (my suggestion) | The address always stays the same, so you scan the code only once | A free account, no card. Free for 20,000 requests a month, which is about 27 hours with one phone |
+| localhost.run | No account | The address changes from time to time |
+| Tailscale | The address always stays the same | A free account, and their app on the phone |
+| A Cloudflare tunnel with your own name | The address always stays the same | A Cloudflare account and a domain, which costs money |
+| Bring a laptop that runs Carp, and connect the phone to the same hotspot | Works without this PC | Setting up Carp on that laptop, see the README |
 
 ## 2. The test on your real phone
 

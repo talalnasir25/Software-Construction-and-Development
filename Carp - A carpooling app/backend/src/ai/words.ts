@@ -22,10 +22,26 @@ export const givesUp = contains(
   /\b(?:leave it|forget it|never ?mind|(?:don'?t|do not|no longer) (?:need|want)|no need|not needed|reh?n[ae]y? do|nahi chahiye|zaro+rat nahi)\b/i,
 );
 
+/** "Change my ride", "move it to 9 am", "ride ka time badal do". */
+export const asksToChange = contains(/\b(?:chang\w*|(?:move|shift) (?:it|my|the|this)|reschedul\w*|postpone|instead|badal\w*|tabdeel)\b/i);
+
+/** "Swap pickup and drop-off". Not "I am opposite the gate". */
+export const asksToSwap = contains(
+  /\b(?:swap|reverse|ulta|other way a?round|opposite (?:way|direction)|(?:switch|exchange) (?:the |my )?(?:pick|drop|places))/i,
+);
+
+/** "Cancel both". Only one ride at a time is changed or cancelled. */
+export const saysAll = contains(/\b(?:both|all|every\w*|dono+n?|sab|sa+r[iey]+)\b/i);
+
 /** "Make it 9 am", "we are 3 people". Times and days are recognized in time-check.ts. */
 export const soundsLikeChange = contains(
   /\d|\b(?:make it|chang\w*|instead|actually|later?|earl(?:y|ier)|people|passengers?|log|car|bike|gari|badal\w*|tabdeel|p[ae]hl[ae]y?|pehle|baad)\b/i,
 );
+
+export const saysPeople = contains(
+  /\b(?:log|logon?|people|ppl|persons?|pax|passengers?|sawari\w*|seats?|band[aeoy]y?|afra+d|dost\w*|friends?|bach[aeoy]\w*|kids?|child\w*|famil\w+|alone|akel[aei]y?|(?:just|only|sirf) (?:me|m[ae]i?n))\b/i,
+);
+export const saysVehicle = contains(/\b(?:cars?|ga+ri\w*|taxi|cab|bikes?|motor\w*)\b/i);
 
 const aboutRides = contains(/\b(?:driver|status)\b|\b(?:my|our|mer[aei]|hamar[aei]) (?:next |upcoming |agli )?(?:rides?|bookings?)\b/i);
 const isQuestion = contains(/\?|\b(?:who|where|when|which|what|any|show|list|kahan|kidhar|kaun|kon|kab|kya|mil[ai]|dikha\w*|bata\w*)\b/i);
@@ -38,6 +54,19 @@ export const asksForWayBack = contains(/\b(?:return|back|w[ai]+ps?i|w[ai]+pa?s)\
 /** "The same on friday too" is a second ride, "make it 9 am" is not. */
 export const asksForAnotherRide = (text: string): boolean =>
   asksForWayBack(text) || /\b(?:another|one more|also|too|again|same|second|aur|bhi|ek or|d[ou]+sr[iae]|phir|dobara)\b/i.test(text);
+
+/** "The same on friday", "book it again". But "on the same day" says nothing about the time. */
+export const asksForSame = contains(/\b(?:same|again|w[ao]?hi|dobara|phir se)\b(?! (?:day|date|din))/i);
+export const saysSameDay = contains(/\b(?:same|[iu]si) (?:day|date|din)\b/i);
+export const saysSameTime = contains(/\b(?:same|w[ao]?hi|[iu]si) (?:time|waqt|wakt)\b/i);
+
+/** "Ok thanks", "great" or "shukriya bhai", and nothing else. */
+export function isThanks(text: string): boolean {
+  const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
+  const thanks = /^(?:thanks|thank|thankyou|thankx|thx|shukriya|shukria|great|perfect|awesome|nice|excellent|jazakallah)$/;
+  const small = /^(?:ok|okay|you|so|much|very|a|lot|alright|got|it|good|that|s|is|hai|theek|thek|thik|bhai|yaa?r|sir|ji|jee|boha?t|bahut|ap|aap|ka)$/;
+  return words.some((word) => thanks.test(word)) && words.every((word) => thanks.test(word) || small.test(word));
+}
 
 /** A short "yes", "ok please" or "haan kar do", and nothing else. */
 export function isYes(text: string): boolean {
@@ -52,6 +81,14 @@ export function isYes(text: string): boolean {
 /** Does the AI want to know something from the rider? */
 export const isAsking = contains(/\?|\b(?:please (?:tell|give|share|provide|let)|tell me|let me know (?:the|your|where|when|what|which)|need to know|bata ?(?:ye?i?n|iye|dein|den|do|o))\b/i);
 
-/** Carp books without a confirmation, for one passenger and with a car if the rider says nothing else. */
-export const asksNeedlessly = (text: string): boolean =>
-  isAsking(text) && /\b(?:cars?|bikes?|ga+ri|vehicle|passengers?|how many|kitne log|confirm\w*|(?:shall|should|can) i book|book kar (?:do+n|du+n?|lo+n))\b/i.test(text);
+/** "Which ride do you mean?" The backend can ask that better, with buttons. */
+export const asksWhichRide = contains(/\b(?:which|(?:kaun|kon|kis) ?(?:s[aei]+)?)(?: (?:of|your|these|those|the|two|upcoming|booked))* (?:rides?|bookings?|trips?|one|wal[aeiy]+)\b/i);
+
+// Carp books without a confirmation, for one passenger and with a car if the rider says nothing else.
+const needlessTopic = /\b(?:cars?|bikes?|ga+ri|vehicle|passengers?|how many|kitne log|confirm\w*)\b/i;
+const yesOrNo = /\b(?:(?:shall|should|can|may) i|do you (?:want|need)|would you like|kya (?:aap|main)|book(?:ing)? kar (?:do+n|du+n?|lo+n|d[ou]+ng[aei]))\b/i;
+// "Where do you want to go?" asks for something that is missing, and "I can only help with rides" is an answer.
+const isUseful = /\b(?:where|when|what|which|kahan|kidhar|kab|kis|kaun|not|nahi+n?|only|sirf)\b|n't/i;
+
+/** "Shall I book it?" or "Do you want to go from G-11 to NUST?", although the rider has just said that. */
+export const asksNeedlessly = (text: string): boolean => isAsking(text) && (needlessTopic.test(text) || (yesOrNo.test(text) && !isUseful.test(text)));

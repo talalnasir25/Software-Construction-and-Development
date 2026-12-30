@@ -127,6 +127,7 @@ test('a change keeps what the rider does not mention', () => {
   assert.equal(change('make it 9', '2027-01-02', '09:00'), 'AM_OR_PM');
   assert.equal(change('not on that day, on 3 january', '2027-01-03', '08:00'), 'ok');
   assert.equal(change('3 log hain', '2027-01-02', '08:00'), 'ok');
+  assert.equal(change('saturday is not possible, can you move it to sunday?', '2027-01-03', '08:00'), 'ok', 'two days in one message');
 });
 
 test('"one hour later" means later than the booked ride', () => {
@@ -162,6 +163,8 @@ test('from now', () => {
 });
 
 test('an arrival time is not a pickup time', () => {
+  assert.equal(check('the ride should be at 9 am tomorrow', tomorrow, '09:00'), 'ok');
+  assert.equal(check('I must be at COMSATS by 9 am tomorrow', tomorrow, '09:00'), 'ARRIVAL_TIME');
   assert.equal(check('I have to reach COMSATS at 9 am tomorrow', tomorrow, '09:00'), 'ARRIVAL_TIME');
   assert.equal(check('kal subah 9 baje university pohanchna hai', tomorrow, '09:00'), 'ARRIVAL_TIME');
   assert.equal(check(['kal subah 9 baje pohanchna hai', 'pick me up at 8:15 AM'], tomorrow, '08:15'), 'ok');

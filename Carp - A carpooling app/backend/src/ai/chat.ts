@@ -90,7 +90,10 @@ export async function sendMessage(rider: User, text: string, requestKey: string)
 
 async function answerMessage(rider: User, conversation: number, messageId: number): Promise<SavedMessage> {
   const lines = await query<ChatLine>(
-    `SELECT sender, text, choices, ride_id AS "rideId" FROM ai_messages WHERE conversation_id = $1 AND id <= $2 ORDER BY id DESC LIMIT $3`,
+    `SELECT m.sender, m.text, m.choices, m.ride_id AS "rideId",
+            (SELECT json_build_object('name', t.tool, 'input', t.input) FROM ai_tool_calls t
+             WHERE t.message_id = m.answers ORDER BY t.id DESC LIMIT 1) AS "lastCall"
+     FROM ai_messages m WHERE m.conversation_id = $1 AND m.id <= $2 ORDER BY m.id DESC LIMIT $3`,
     [conversation, messageId, rememberedLines],
   );
   try {

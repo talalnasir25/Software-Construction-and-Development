@@ -11,15 +11,16 @@ import { query } from '../db.ts';
 import { AppError } from '../errors.ts';
 import { faresFor } from '../fares/fares.ts';
 import { allPlaces } from '../locations/places.ts';
-import { identifyPlace, isMentioned, placesIn, type Place } from '../locations/search.ts';
+import { identifyPlace, isMentioned, placesIn, type Place, type SearchablePlace } from '../locations/search.ts';
 import { createRide, planTrip } from '../rides/booking.ts';
 import { findRide, ridesOf, type Ride } from '../rides/rides.ts';
 import { cancelFeeOf, cancelRide } from '../rides/status.ts';
 import type { User } from '../users/users.ts';
-import { cancelButton, clockText, phrases, rideText, type Language } from './phrases.ts';
+import { cancelButton, clockText, phrases, rideText, routeText, type Language } from './phrases.ts';
 import type { ToolCall, ToolSpec } from './provider.ts';
-import { checkTime, fromIslamabadClock, islamabadClock, type TimeCheck } from './time-check.ts';
-import { asksForAnotherRide, asksForPrice, asksToCancel } from './words.ts';
+import { checkTime, fromIslamabadClock, islamabadClock, saysWhen, type TimeCheck } from './time-check.ts';
+import { rideMeant, withoutDescription } from './which-ride.ts';
+import { asksForAnotherRide, asksForPrice, asksForSame, asksForWayBack, asksToCancel, asksToChange, asksToSwap, saysAll, saysPeople, saysSameDay, saysSameTime, saysVehicle } from './words.ts';
 
 /** What the rider gets to see. */
 export interface Reply {
@@ -34,6 +35,7 @@ export interface ToolContext {
   words: string[]; // what the rider wrote about this ride, oldest first
   chat: string; // everything that was said in this chat
   lastRideId: number | null; // the ride that was last booked in this chat
+  isListShown: boolean; // the answer before this message was the list of rides
   language: Language;
   now: Date;
 }
@@ -67,6 +69,7 @@ const say = (context: ToolContext, phrase: Record<Language, string>, choices: st
 });
 
 const newestWords = ({ words }: ToolContext): string => words.at(-1) ?? '';
+const languages: Language[] = ['english', 'urdu']; // a button may still be in the other language
 
 // ------------------------------------------------------------ Input from the AI
 
@@ -126,16 +129,32 @@ interface Wish {
   dropoff: string | Place;
   date: string;
   time: string;
-  passengers: number;
-  vehicle: VehicleType;
+  passengers?: number | undefined;
+  vehicle?: VehicleType | undefined;
+}
+
+/** "The same on friday too" or "and back at 5 pm": the rest is as in the last ride, even if the AI mixes it up. */
+function likeLast(last: Ride, wish: Wish, words: string[], places: SearchablePlace[]): Partial<Wish> {
+  const text = words.join(' ');
+  const goesBack = asksForWayBack(text);
+  if (placesIn(text, places).length || !(goesBack || asksForSame(text))) return {};
+  if (goesBack && last.status === 'cancelled') return {}; // here "wapas" can also mean "again"
+  const [pickup, dropoff] = goesBack ? [last.dropoff, last.pickup] : [last.pickup, last.dropoff];
+  const party = onlySaid({ passengers: wish.passengers, vehicle: wish.vehicle }, words, places);
+  return { pickup, dropoff, passengers: last.passengers, vehicle: last.vehicleType, ...party };
 }
 
 /** Checks everything against the rider's words and saves the ride. [old] is the ride that it replaces. */
 async function book(wish: Wish, context: ToolContext, old?: Ride): Promise<ToolOutcome> {
-  const { time, passengers, vehicle } = wish;
-  const pickup = typeof wish.pickup === 'string' ? await whichPlace(wish.pickup, 'pickup', context) : wish.pickup;
+  const places = await allPlaces();
+  const text = context.words.join(' ');
+  const namesPlaces = placesIn(text, places).length > 0;
+  const last = context.lastRideId === null ? null : await findRide(context.lastRideId);
+  const { pickup: from, dropoff: to, time, passengers = 1, vehicle = 'car' } = { ...wish, ...(!old && last && likeLast(last, wish, context.words, places)) };
+
+  const pickup = typeof from === 'string' ? await whichPlace(from, 'pickup', context) : from;
   if (isOutcome(pickup)) return pickup;
-  const dropoff = typeof wish.dropoff === 'string' ? await whichPlace(wish.dropoff, 'dropoff', context) : wish.dropoff;
+  const dropoff = typeof to === 'string' ? await whichPlace(to, 'dropoff', context) : to;
   if (isOutcome(dropoff)) return dropoff;
   const chosen = fromIslamabadClock({ date: wish.date, time });
   if (!chosen) return failed('NO_SUCH_DATE', 'This date does not exist.');
@@ -145,19 +164,26 @@ async function book(wish: Wish, context: ToolContext, old?: Ride): Promise<ToolO
     ride.pickup.id === pickup.id && ride.dropoff.id === dropoff.id && ride.pickupAt.getTime() === at.getTime() && ride.passengers === passengers && ride.vehicleType === vehicle;
   const alreadyBooked = (ride: Ride) => failed('DUPLICATE_RIDE', 'This ride is already booked.', { reply: say(context, phrases.alreadyBooked(ride), [], ride.id) });
 
-  const last = context.lastRideId === null ? null : await findRide(context.lastRideId);
-  if (!old && last && (await isAboutLastRide(last, pickup, dropoff, context))) {
-    if (isSame(last, chosen)) return alreadyBooked(last);
-    return failed('ALREADY_BOOKED', 'This ride is already booked. Call change_booking with only the details that change.');
+  const isSameWay = (ride: Ride) => ride.pickup.id === pickup.id && ride.dropoff.id === dropoff.id;
+  if (!old && !asksForAnotherRide(text)) {
+    // "Make it 9 am" or "ok see you" is no second ride, even if the AI thinks so.
+    const sameWay = (await ridesOf(context.rider, 'upcoming')).filter(isSameWay);
+    const aboutLast = namesPlaces ? undefined : sameWay.find((ride) => ride.id === last?.id);
+    if (aboutLast && isSame(aboutLast, chosen)) return alreadyBooked(aboutLast);
+    if (aboutLast || (asksToChange(text) && sameWay.length)) return changeBooking.run(wish, context);
   }
 
-  const earlier = old ? { booked: islamabadClock(old.pickupAt) } : { lastDay: last && islamabadClock(last.pickupAt).date };
+  // "The same on friday" keeps the time of the ride before. Otherwise an old time never counts.
+  const isRepeat = last && asksForSame(text) && (isSameWay(last) || saysSameTime(text));
+  const kept = old ?? (isRepeat ? last : null);
+  const earlier = kept ? { booked: islamabadClock(kept.pickupAt) } : { lastDay: last && islamabadClock(last.pickupAt).date };
+  const said = last && saysSameDay(text) ? [islamabadClock(last.pickupAt).date, ...context.words] : context.words;
   let { date } = wish;
-  let check = checkTime(context.words, { date, time }, context.now, earlier);
+  let check = checkTime(said, { date, time }, context.now, earlier);
   if (!check.ok && check.problem === 'WRONG_DATE' && check.said.length === 1) {
     // AI models are bad at calendars. If the rider's words mean exactly one day, that day counts.
     date = check.said[0]!;
-    check = checkTime(context.words, { date, time }, context.now, earlier);
+    check = checkTime(said, { date, time }, context.now, earlier);
   }
   if (!check.ok) return timeProblem(check, time, distanceKm, context);
 
@@ -177,14 +203,6 @@ async function book(wish: Wish, context: ToolContext, old?: Ride): Promise<ToolO
     if (same) return alreadyBooked(same);
     return failed(error.code, `${error.message} ${old ? 'Nothing was changed, the old ride is still booked.' : 'Nothing is booked.'} Tell the rider and ask.`);
   }
-}
-
-/** Right after a booking, "make it 9 am" or "ok thanks" is no second ride, even if the AI thinks so. */
-async function isAboutLastRide(last: Ride, pickup: Place, dropoff: Place, { words }: ToolContext): Promise<boolean> {
-  const isActive = last.status === 'requested' || last.status === 'accepted' || last.status === 'started';
-  if (!isActive || last.pickup.id !== pickup.id || last.dropoff.id !== dropoff.id) return false;
-  const text = words.join(' ');
-  return !asksForAnotherRide(text) && !placesIn(text, await allPlaces()).length;
 }
 
 /** What to do when the AI's time does not fit the rider's words. */
@@ -232,8 +250,10 @@ const createBooking: Tool = {
     description: 'Books a new ride. Only call it when the rider has said the pickup, the drop-off and the time.',
     parameters: object(rideFields),
   },
-  run: async (input, context) => book(details.extend(party).parse(input), context),
+  run: async (input, context) => book(details.partial({ passengers: true, vehicle: true }).parse(input), context),
 };
+
+// ------------------------------------------------------ Changing a booked ride
 
 const changeBooking: Tool = {
   spec: {
@@ -245,13 +265,45 @@ const changeBooking: Tool = {
     const given = Object.entries(input ?? {}).filter(([, value]) => value !== null && value !== '');
     const changes = details.partial().parse(Object.fromEntries(given));
     const rides = await ridesOf(context.rider, 'upcoming');
-    const old = rides.find((ride) => ride.id === context.lastRideId) ?? (rides.length === 1 ? rides[0] : undefined);
-    if (!old) return failed('WHICH_RIDE', 'It is not clear which ride to change.', { reply: say(context, rides.length ? phrases.changeWhich() : phrases.noRides()) });
+    if (!rides.length) return failed('NO_RIDES', 'The rider has no upcoming ride.', { reply: say(context, phrases.noRides()) });
+
+    const places = await allPlaces();
+    const buttonsOf = (ride: Ride) => languages.map((language) => routeText(ride, language));
+    const old = rideMeant('change', context.words, { ...context, rides, places, buttonsOf });
+    if (!old) {
+      const buttons = rides.slice(0, 5).map((ride) => routeText(ride, context.language));
+      return failed('WHICH_RIDE', 'It is not clear which ride to change.', { reply: say(context, phrases.whichToChange(saysAll(newestWords(context))), buttons) });
+    }
     if (old.status !== 'requested') return failed('ALREADY_ACCEPTED', 'A driver has already accepted this ride.', { reply: say(context, phrases.tooLateToChange()) });
+
+    // Only what the rider says about the new ride, without "the 8 am ride" and the button for it.
+    const words = context.words.filter((text) => !rides.flatMap(buttonsOf).includes(text)).map((text) => withoutDescription(text, places));
+    const swapped = asksToSwap(words.join(' ')) && { pickup: old.dropoff, dropoff: old.pickup };
+    const newDetails = { ...onlySaid(changes, words, places), ...swapped };
+    if (!Object.keys(newDetails).length) return failed('NOT_SAID', 'The rider said nothing about these details. Ask what should change, if anything.');
     const { pickup, dropoff, passengers, vehicleType: vehicle } = old;
-    return book({ pickup, dropoff, ...islamabadClock(old.pickupAt), passengers, vehicle, ...changes }, context, old);
+    return book({ pickup, dropoff, ...islamabadClock(old.pickupAt), passengers, vehicle, ...newDetails }, { ...context, words }, old);
   },
 };
+
+/** AI models like to fill in every field. What the rider doesn't mention has to stay as it was. */
+function onlySaid(changes: Partial<z.infer<typeof details>>, words: string[], places: SearchablePlace[]) {
+  const text = words.join(' ');
+  const { pickup, dropoff, date, time, passengers, vehicle } = changes;
+  const saysPlace = (name: string) => {
+    const answer = identifyPlace(name, places);
+    return answer.status !== 'found' || isMentioned(answer.place, text, places);
+  };
+  const saysNumber = (number: number) => new RegExp(`\\b${number}\\b`).test(text);
+  return {
+    ...(pickup && saysPlace(pickup) && { pickup }),
+    ...(dropoff && saysPlace(dropoff) && { dropoff }),
+    ...(date && words.some(saysWhen) && { date }),
+    ...(time && words.some(saysWhen) && { time }),
+    ...(passengers && (saysPeople(text) || saysNumber(passengers)) && { passengers }),
+    ...(vehicle && saysVehicle(text) && { vehicle }),
+  };
+}
 
 // ---------------------------------------------------------------- Cancelling
 
@@ -264,35 +316,21 @@ const cancelBooking: Tool = {
   async run(_input, context) {
     const rides = await ridesOf(context.rider, 'upcoming');
     if (!rides.length) return failed('NO_RIDES', 'The rider has no upcoming ride.', { reply: say(context, phrases.noRides()) });
-    const ride = await rideToCancel(rides, context);
     const button = (one: Ride) => cancelButton(one, cancelFeeOf(one), context.language);
-    if (!ride) return failed('WHICH_RIDE', 'It is not clear which ride.', { reply: say(context, phrases.whichRide(), rides.slice(0, 5).map(button)) });
+    const buttonsOf = (one: Ride) => languages.map((language) => cancelButton(one, cancelFeeOf(one), language));
+    const ride = rideMeant('cancel', context.words, { ...context, rides, places: await allPlaces(), buttonsOf });
+    if (!ride) return failed('WHICH_RIDE', 'It is not clear which ride.', { reply: say(context, phrases.whichToCancel(saysAll(newestWords(context))), rides.slice(0, 5).map(button)) });
 
     // "Cancel" is enough if it costs nothing. Otherwise the rider has to see the price first.
     const fee = cancelFeeOf(ride);
-    const isSure = isPressed(ride, newestWords(context)) || (fee === 0 && asksToCancel(newestWords(context)));
+    const isPressed = buttonsOf(ride).includes(newestWords(context));
+    const isSure = isPressed || (fee === 0 && asksToCancel(newestWords(context)));
     if (!isSure) return failed('NOT_SURE', 'The rider has to confirm it.', { reply: say(context, phrases.sureToCancel(ride, fee), [button(ride)]) });
 
     const cancelled = await cancelRide(context.rider, ride.id);
     return { succeeded: true, result: { cancelled: true, ride_id: ride.id }, reply: say(context, phrases.cancelled(cancelled), [], ride.id) };
   },
 };
-
-const isPressed = (ride: Ride, words: string) => (['english', 'urdu'] as const).some((language) => words.includes(cancelButton(ride, cancelFeeOf(ride), language)));
-
-/** The ride that the rider's words mean. Null if they fit several rides, or none. */
-async function rideToCancel(rides: Ride[], context: ToolContext): Promise<Ride | null> {
-  const words = context.words.join(' ');
-  const pressed = rides.filter((ride) => isPressed(ride, words));
-  if (pressed.length === 1) return pressed[0]!;
-  const places = await allPlaces();
-  if (placesIn(words, places).length) {
-    const named = rides.filter((ride) => isMentioned(ride.pickup, words, places) || isMentioned(ride.dropoff, words, places));
-    return named.length === 1 ? named[0]! : null;
-  }
-  if (rides.length === 1) return rides[0]!;
-  return rides.find((ride) => ride.id === context.lastRideId) ?? null; // "cancel it", right after booking
-}
 
 // ---------------------------------------------------------- Asking for facts
 

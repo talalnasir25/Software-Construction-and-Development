@@ -44,6 +44,7 @@ Notes for Claude Code. [README.md](README.md) explains how to use everything, [d
 - **One way to book:** the form and the AI both use `createRide` in `backend/src/rides/booking.ts`. All status changes are in `backend/src/rides/status.ts`.
 - **The AI only suggests.** Every fact that the rider reads (booked, changed, cancelled, price, list of rides) is written by the backend in `backend/src/ai/phrases.ts`. If the AI only talks although the wish is clear, `agent.ts` makes it fill in a form instead.
 - **The AI never guesses a time.** `time-check.ts` compares it with the rider's own words, and asks "8:00 AM or 8:00 PM?" when they don't say it.
+- **The AI never picks the ride to change or cancel.** `which-ride.ts` finds it from the rider's words, or asks with one button per ride. `buttons.ts` understands typed answers to such questions.
 - **Database changes** get a new numbered file in `backend/db/migrations`. Never edit an old one, because each file runs only once.
 - **Node runs the TypeScript files directly.** Imports end in `.ts`, and `enum` does not work.
 - **The app** shares its state with `AppState` and `AppScope` (`carp_app/lib/ui/app_state.dart`), without a state package.

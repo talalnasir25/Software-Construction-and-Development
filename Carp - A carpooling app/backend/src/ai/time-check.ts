@@ -39,6 +39,8 @@ export function fromIslamabadClock({ date, time }: ClockTime): Date | null {
 
 export const addDays = (date: string, days: number): string => new Date(Date.parse(date) + days * dayMs).toISOString().slice(0, 10);
 
+const twoDigits = (value: string | number) => String(value).padStart(2, '0');
+
 // ------------------------------------------------------- Words for the time
 
 type Part = 'am' | 'pm' | 'morning' | 'noon' | 'afternoon' | 'evening' | 'night';
@@ -138,7 +140,12 @@ interface Reading {
   isArrival: boolean;
   days: ((today: string) => string[])[]; // the dates that the words can mean
   isVagueDay: boolean; // "next week", or a day that is over like "yesterday"
+  others: string[]; // words that are left: none in "8 am please", "mosque" in "the mosque one at 8 am"
 }
+
+// Words that add nothing to an answer like "it's in the morning please" or "my ride to NUST".
+const smallWords =
+  /\b(?:am|pm|at|in|on|to|from|the|my|it|its|s|is|for|ko|ke|k|ki|ka|se|mer[aiey]+|hai|he|please|plz|pls|yes|ok|okay|haan|ji|hi|bhai|yaa?r|sir|thanks|make|kar|do|one|ride|wal[aeiy]+)\b/g;
 
 function read(message: string): Reading {
   let text = simplify(message);
@@ -150,15 +157,19 @@ function read(message: string): Reading {
     });
   };
 
-  for (const pattern of otherNumbers) take(pattern, () => {});
+  const others: string[] = [];
+  for (const pattern of otherNumbers) take(pattern, () => others.push('number'));
   const days = readDays(take);
   const nextWeek = /\b(?:next week|agl[ae]y? haft[aey]+|kisi din|some ?day)\b/.test(text);
   const isOver = /\b(?:yesterday|last (?:night|week|\w+day)|pichl[aei]y?|gu[zs]isht[ae]y?)\b/.test(text);
-  const weekday = weekdays.find(([pattern]) => pattern.test(text))?.[1];
-  if (weekday !== undefined) days.push(weekdayDates(weekday, /\b(?:next|agl[ae]y?)\b/.test(text)));
+  const isNext = /\b(?:next|agl[ae]y?)\b/.test(text);
+  for (const [pattern, weekday] of weekdays) take(pattern, () => days.push(weekdayDates(weekday, isNext))); // "not friday, on saturday" has two
   if (isOver) days.length = 0; // "last friday" is not the coming one
 
-  const isArrival = /\b(?:reach|arrive|be there|be at|get there|p[aou]*h[aou]*n?ch\w*|p[aou]+nch\w*)\b/.test(text) && !/\b(?:pick|leave|leaving|nikal\w*)\b/.test(text);
+  // "I must be at COMSATS by 9", but not "the ride should be at 9"
+  const isArrival =
+    /\b(?:reach|arrive|be there|be at|get there|p[aou]*h[aou]*n?ch\w*|p[aou]+nch\w*)\b/.test(text) &&
+    !/\b(?:pick|leave|leaving|nikal\w*|(?:ride|trip|booking|one|it)(?: \w+){1,2} be at)\b/.test(text);
   const wait = readWait(take);
   const parts = partWords.filter(([, words]) => new RegExp(`\\b(?:${words})\\b`).test(text)).map(([part]) => part);
   // Now "subah 8" and "8 in the morning" look alike: "<morning> 8" and "8 in the <morning>"
@@ -170,14 +181,14 @@ function read(message: string): Reading {
   // "Tomorrow at 8 please, pm". For "am" that would be too risky, because of "I am".
   if (/\bpm\b/.test(text)) parts.push('pm');
   if (/^(?: #| in| at| the| its)* am(?: please| plz| pls| hai| ko)? $/.test(text)) parts.push('am');
-  return { times, parts, ...wait, isArrival, days, isVagueDay: isOver || (nextWeek && !days.length) };
+  others.push(...(text.replace(/[#.:/-]|<\w+>/g, ' ').replace(smallWords, ' ').match(/\S+/g) ?? []));
+  return { times, parts, ...wait, isArrival, days, isVagueDay: isOver || (nextWeek && !days.length), others };
 }
 
 type Take = (pattern: string | RegExp, handle: (...groups: (string | undefined)[]) => void) => void;
 
 function readDays(take: Take): Reading['days'] {
   const days: Reading['days'] = [];
-  const twoDigits = (value: string | number) => String(value).padStart(2, '0');
   const dayInYear = (day: string, month: number) =>
     days.push((today) => {
       const date = `${today.slice(0, 4)}-${twoDigits(month)}-${twoDigits(day)}`;
@@ -267,10 +278,49 @@ function readTimes(take: Take): Mention[] {
 export const saysTime = (messages: string[]): boolean =>
   messages.map(read).some((reading) => reading.times.length > 0 || reading.fromNow !== null);
 
-/** The same, but a day or "one hour earlier" is enough. */
+/** Does it name a day or a time, like "kal", "subah" or "at 8"? "Now" and "one hour later" name none. */
+export function namesTime(message: string): boolean {
+  const { days, times, parts } = read(message);
+  return days.length > 0 || times.length > 0 || parts.length > 0;
+}
+
+/** The words that have nothing to do with a day or a time, without small ones like "the" or "please". */
+export const otherWords = (message: string): string[] => read(message).others;
+export const saysMoreThanTime = (message: string): boolean => otherWords(message).length > 0;
+
+/** An answer like "8 am please", and nothing else. */
+export const saysOnlyTime = (message: string): boolean => namesTime(message) && !saysMoreThanTime(message);
+
+/** Is it about the time of a ride in any way? "Now" and "one hour later" are enough. */
 export function saysWhen(message: string): boolean {
-  const { days, shift } = read(message);
-  return days.length > 0 || shift !== null || saysTime([message]);
+  const { fromNow, shift } = read(message);
+  return fromNow !== null || shift !== null || namesTime(message);
+}
+
+/** Can the words mean this date and time? "8" fits 08:00 and 20:00, "8 am" and "subah" only one of them. */
+export function canMean(words: string, { date, time }: Partial<ClockTime>, now: Date): boolean {
+  const { days, times, parts } = read(words);
+  if (days.length && !days.flatMap((dates) => dates(islamabadClock(now).date)).includes(date ?? '')) return false;
+  if (!times.length && !parts.length) return true;
+  if (!time) return false;
+  const [hour, minute] = time.split(':').map(Number) as [number, number];
+  if (!times.length) return parts.some((part) => hourInPart(hour % 12 || 12, part) === hour);
+  return times.some((said) => {
+    if (said.minute !== minute) return false;
+    if (said.hour > 12 || said.hour === 0) return said.hour === hour;
+    const part = said.part ?? (parts.length === 1 ? parts[0]! : null);
+    return part ? hourInPart(said.hour, part) === hour : said.hour % 12 === hour % 12;
+  });
+}
+
+/** The day and the time in a text of the app, like "8:00 AM", "Kal" or "G-11 Markaz to NUST, tomorrow (Fri 1 Jan) at 8:00 AM". */
+export function clockIn(text: string, now: Date): Partial<ClockTime> {
+  const { days: [day], times: [time] } = read(text);
+  const hour = time?.part ? hourInPart(time.hour, time.part) : null;
+  return {
+    ...(day && { date: day(islamabadClock(now).date)[0]! }),
+    ...(hour !== null && { time: `${twoDigits(hour)}:${twoDigits(time!.minute)}` }),
+  };
 }
 
 // ----------------------------------------------------------------- The check

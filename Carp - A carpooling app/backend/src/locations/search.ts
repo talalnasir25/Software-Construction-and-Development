@@ -180,16 +180,23 @@ export function isMentioned(place: Place, words: string, places: SearchablePlace
  * The places that a text seems to name, in the same order. Only a hint for the AI agent: it can
  * miss a bad typo, and every booking is checked with identifyPlace and isMentioned anyway.
  */
-export function placesIn(text: string, places: SearchablePlace[]): string[] {
+export const placesIn = (text: string, places: SearchablePlace[]): string[] => takePlaces(text, places).found;
+
+/** The same, together with all the words that belong to no place. */
+export function takePlaces(text: string, places: SearchablePlace[]): { found: string[]; rest: string } {
   const words = normalize(text).split(' ');
   const names = new Set(places.flatMap((place) => [place.name, ...place.aliases]).map(normalize));
   const found: string[] = [];
+  const rest: string[] = [];
   for (let start = 0; start < words.length; start++) {
     const word = words[start]!;
     let length = [5, 4, 3, 2, 1].find((size) => start + size <= words.length && names.has(words.slice(start, start + size).join(' ')));
     if (length === undefined) {
       const isLikeAPlace = word.length >= 5 && !hasNumber(word) && !generalWords.has(word) && (searchPlaces(word, places, 1)[0]?.score ?? 0) >= 80;
-      if (!isSector(word) && !isLikeAPlace) continue;
+      if (!isSector(word) && !isLikeAPlace) {
+        rest.push(word);
+        continue;
+      }
       length = 1;
       while (generalWords.has(words[start + length] ?? '')) length += 1; // "bahria town"
     }
@@ -198,8 +205,11 @@ export function placesIn(text: string, places: SearchablePlace[]): string[] {
     found.push(answer.status === 'found' ? answer.place.name : said);
     start += length - 1;
   }
-  return found;
+  return { found, rest: rest.join(' ') };
 }
+
+/** Is a name from placesIn part of this text? Only as whole words, so F-1 is not in "F-11 Markaz". */
+export const hasName = (text: string, name: string): boolean => ` ${normalize(text)} `.includes(` ${normalize(name)} `);
 
 /** G-12 is not in the list, so suggest G-11 and G-13. */
 function neighbours(text: string, places: SearchablePlace[]): Place[] {
