@@ -1,0 +1,4 @@
+# The same line endings on every PC. Windows needs its own kind in .cmd and .bat files.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf

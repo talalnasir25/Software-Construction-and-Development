@@ -120,12 +120,12 @@ const _eventNames = {
 /// One sentence about what happens now.
 String _explain(Ride ride, Role role) {
   final isDriver = role == Role.driver;
-  final time = formatTime(ride.pickupAt);
+  final time = sayDateTime(ride.pickupAt);
   return switch (ride.status) {
     RideStatus.requested => 'Drivers can see this request now. This page updates by itself.',
     RideStatus.accepted => isDriver
-        ? 'Pick up ${ride.rider.name} ${formatDay(ride.pickupAt).toLowerCase()} at $time.'
-        : '${ride.driver!.name} comes ${formatDay(ride.pickupAt).toLowerCase()} at $time.',
+        ? 'Pick up ${ride.rider.name} $time.'
+        : '${ride.driver!.name} comes $time.',
     RideStatus.started => isDriver ? 'Tap "Complete ride" when you have arrived.' : 'The ride has started. Have a good trip!',
     RideStatus.completed => isDriver ? 'You have arrived. The rider pays you in cash.' : 'You have arrived. Please pay the driver in cash.',
     RideStatus.cancelled => switch (ride.cancelReason) {

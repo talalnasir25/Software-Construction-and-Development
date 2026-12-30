@@ -27,8 +27,6 @@ enum RideStatus {
 
   const RideStatus(this.label);
   final String label;
-
-  bool get isActive => this == requested || this == accepted || this == started;
 }
 
 /// The other person of a ride: the driver for a rider, the rider for a driver.

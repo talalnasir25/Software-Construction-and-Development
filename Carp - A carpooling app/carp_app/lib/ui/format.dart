@@ -42,3 +42,9 @@ String formatDay(DateTime moment, {DateTime? now}) {
 }
 
 String formatDateTime(DateTime moment) => '${formatDay(moment)} · ${formatTime(moment)}';
+
+/// The same in the middle of a sentence: "tomorrow at 8:05 AM" or "on Thu, 30 Oct at 8:05 AM"
+String sayDateTime(DateTime moment) {
+  final day = formatDay(moment);
+  return '${day.contains(',') ? 'on $day' : day.toLowerCase()} at ${formatTime(moment)}';
+}

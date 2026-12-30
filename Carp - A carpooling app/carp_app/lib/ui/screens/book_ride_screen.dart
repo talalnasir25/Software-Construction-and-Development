@@ -25,7 +25,7 @@ class BookRideScreen extends StatefulWidget {
 class _BookRideScreenState extends State<BookRideScreen> {
   Place? _pickup;
   Place? _dropoff;
-  DateTime _day = islamabadClock(DateTime.now());
+  DateTime? _chosenDay;
   TimeOfDay? _time;
   VehicleType _vehicle = VehicleType.car;
   int _passengers = 1;
@@ -37,9 +37,16 @@ class _BookRideScreenState extends State<BookRideScreen> {
   /// trying the same booking again, after a lost connection, still saves one ride.
   String _requestKey = newRequestKey();
 
+  /// Today, until another day is chosen. Also today again when the app stayed open overnight.
+  DateTime get _day {
+    final today = DateUtils.dateOnly(islamabadClock(DateTime.now()));
+    final chosen = _chosenDay;
+    return chosen == null || chosen.isBefore(today) ? today : chosen;
+  }
+
   DateTime? get _pickupAt {
-    final time = _time;
-    return time == null ? null : fromIslamabadClock(DateTime(_day.year, _day.month, _day.day, time.hour, time.minute));
+    final day = _day, time = _time;
+    return time == null ? null : fromIslamabadClock(DateTime(day.year, day.month, day.day, time.hour, time.minute));
   }
 
   void _change(VoidCallback update) => setState(() {
@@ -73,11 +80,11 @@ class _BookRideScreenState extends State<BookRideScreen> {
     final day = await showDatePicker(
       context: context,
       currentDate: today,
-      initialDate: _day.isBefore(today) ? today : _day,
+      initialDate: _day,
       firstDate: today,
       lastDate: today.add(Duration(days: maxDaysAhead)),
     );
-    if (day != null && mounted) _change(() => _day = day);
+    if (day != null && mounted) _change(() => _chosenDay = day);
   }
 
   Future<void> _chooseTime() async {
@@ -156,6 +163,7 @@ class _BookRideScreenState extends State<BookRideScreen> {
       _pickup = null;
       _dropoff = null;
       _estimate = null;
+      _chosenDay = null;
       _time = null;
     });
     RideDetailsScreen.open(context, ride!.id);

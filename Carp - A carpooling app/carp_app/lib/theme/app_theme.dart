@@ -19,8 +19,6 @@ class _Light {
   static const primary = Color(0xFF2563EB); // electric blue
   static const secondary = Color(0xFFFF8A00); // sunny orange
   static const success = Color(0xFF10B981); // fresh green
-  static const warning = Color(0xFFF59E0B); // amber
-  static const error = Color(0xFFEF4444); // red
   static const background = Color(0xFFF8FAFC);
   static const card = Color(0xFFFFFFFF);
   static const text = Color(0xFF0F172A);
@@ -69,28 +67,20 @@ class CarpPalette extends ThemeExtension<CarpPalette> {
   const CarpPalette({
     required this.success,
     required this.successText,
-    required this.warning,
     required this.warningText,
-    required this.owes,
-    required this.owesText,
     required this.highlight,
     required this.highlightText,
     required this.card,
   });
 
-  /// Credits, confirmed payments (icons and fills).
+  /// Something that worked, like a completed ride. The "Text" colors are for small text.
   final Color success;
   final Color successText;
 
-  /// Pending payments.
-  final Color warning;
+  /// Something that still waits, like a ride without a driver.
   final Color warningText;
 
-  /// Amounts owed.
-  final Color owes;
-  final Color owesText;
-
-  /// Sunny orange: highlights, badges, "Coming soon" tags.
+  /// Sunny orange for what should stand out, like the drop-off or "Booked by chat".
   final Color highlight;
   final Color highlightText;
 
@@ -99,10 +89,7 @@ class CarpPalette extends ThemeExtension<CarpPalette> {
   static const light = CarpPalette(
     success: _Light.success,
     successText: _Light.successText,
-    warning: _Light.warning,
     warningText: _Light.warningText,
-    owes: _Light.error,
-    owesText: _Light.errorText,
     highlight: _Light.secondary,
     highlightText: _Light.secondaryText,
     card: _Light.card,
@@ -111,10 +98,7 @@ class CarpPalette extends ThemeExtension<CarpPalette> {
   static const dark = CarpPalette(
     success: _Dark.success,
     successText: _Dark.success,
-    warning: _Dark.warning,
     warningText: _Dark.warning,
-    owes: _Dark.error,
-    owesText: _Dark.error,
     highlight: _Dark.secondary,
     highlightText: _Dark.secondary,
     card: _Dark.card,
@@ -130,10 +114,7 @@ class CarpPalette extends ThemeExtension<CarpPalette> {
     return CarpPalette(
       success: mix(success, other.success),
       successText: mix(successText, other.successText),
-      warning: mix(warning, other.warning),
       warningText: mix(warningText, other.warningText),
-      owes: mix(owes, other.owes),
-      owesText: mix(owesText, other.owesText),
       highlight: mix(highlight, other.highlight),
       highlightText: mix(highlightText, other.highlightText),
       card: mix(card, other.card),

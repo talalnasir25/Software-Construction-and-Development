@@ -1,0 +1,183 @@
+# Carp
+
+An Android app for booking rides in Islamabad. A rider fills in a form, or just writes "I need a ride from G-11 to COMSATS tomorrow at 8", and an AI agent books the ride. A driver accepts and completes it. An admin sees all users and rides.
+
+**The PC must be on while the app is used.** The phone only shows the screens. The database, the backend and the AI run on this PC. All data is made up, and no real money is involved.
+
+- [Start and stop](#start-and-stop)
+- [Put the app on your phone](#put-the-app-on-your-phone)
+- [Demo logins](#demo-logins)
+- [Before a demo](#before-a-demo)
+- [Common problems](#common-problems)
+- [Change something](#change-something)
+- [Demo data and the database](#demo-data-and-the-database)
+- [Build and test](#build-and-test)
+- [Set it up on another PC](#set-it-up-on-another-pc)
+
+## Start and stop
+
+Double-click one of these files in this folder:
+
+| File | What it does |
+|---|---|
+| `start.cmd` | Starts the database, the AI and the backend, then shows the address and a code for the phone |
+| `stop.cmd` | Stops all of them |
+
+The app works after a few seconds. Booking by chat needs the AI, which takes about 2 minutes for the first start after switching on the PC. The booking form works in the meantime.
+
+You can close the window afterwards, everything keeps running. Starting twice does no harm.
+
+## Put the app on your phone
+
+Any phone with Android 7 or newer works.
+
+1. Copy `D:\SCD-Mobile-App\APK\Carp.apk` to the phone, for example with a USB cable, and tap it there.
+2. Android asks for permission to install from this source. Allow it. If Play Protect warns you, choose **Install anyway**. It warns because the app is not from the Play Store.
+3. Connect the phone to the same Wi-Fi as the PC, and run `start.cmd`.
+4. Point the phone's camera at the code in the window and open the link. Then tap **Open in Carp**, **Test and save** and **Continue**.
+
+No camera at hand? Type the address from the window into the app. It is under the button with the small server, at the top of the login page.
+
+**In another place than at home?** Run this in a terminal in this folder. It gives the PC an internet address, and the code then holds that address:
+
+```
+.\start.cmd internet
+```
+
+- The PC stays at home, switched on and online.
+- The address changes at every start, so scan the new code each time.
+- While it is on, everyone who knows the address can open Carp. `stop.cmd` switches it off.
+- It uses a free service from Cloudflare that did not work in the night of 31 December 2026. [docs/BLOCKED.md](docs/BLOCKED.md) says what to do if that happens again.
+
+## Demo logins
+
+The login page has a button for each of these four. The password is always `demo1234`.
+
+| Role | Email |
+|---|---|
+| Rider | `ayesha.tariq@example.com` |
+| Rider | `hamza.rauf@example.com` |
+| Driver with a car | `kashif.gill@example.com` |
+| Driver with a motorbike | `naveed.lodhi@example.com` |
+
+The **admin** has no button, because its password is private. Open `backend\.env` with Notepad: the email is next to `ADMIN_EMAIL`, the password next to `ADMIN_PASSWORD`.
+
+New riders and drivers can also sign up in the app.
+
+## Before a demo
+
+1. Close games and other heavy programs. The AI needs almost the whole graphics card.
+2. Run `scripts\demo-data.cmd` for fresh data. Rides have dates, so old demo data looks empty after a few days. **This deletes all accounts and rides.**
+3. Run `start.cmd` (or `start.cmd internet`) and wait for "AI: ready".
+4. Connect the phone and book one ride as a test.
+
+A tour that shows everything:
+
+1. Log in as rider Ayesha. In **Chat**, write `I need a ride from G-11 to COMSATS tomorrow at 8`, then tap **8:00 AM**.
+2. Try Roman Urdu: `kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log`. Then change it with `6 baje kar do`, or cancel it with `cancel kar do`.
+3. Log out and log in as driver Kashif. Accept the ride, start it and complete it.
+4. Log in as admin and open **Overview**, **Rides** and **Users**.
+
+## Common problems
+
+| Problem | What to do |
+|---|---|
+| "Can't reach the server" | Is the PC on, and did you run `start.cmd`? Is the phone on the same Wi-Fi, not on mobile data? If so, the address may have changed: scan the code again |
+| The phone is on the same Wi-Fi and still can't connect | Windows may treat the Wi-Fi as public. Open Settings > Network & internet, choose your network, and set it to **Private network**. On a new PC the firewall rule is missing too, see [below](#set-it-up-on-another-pc) |
+| "App not installed", or a conflict with an existing package | An older Carp with another signature is on the phone. Uninstall it, then install again |
+| "Chat booking isn't available right now" | Wait 2 minutes after the start. If it stays, close games and heavy programs, then run `stop.cmd` and `start.cmd`. The form always works |
+| The driver sees no requests | Is the switch at the top on? A driver only sees rides that fit the vehicle, and none within an hour of a ride that is already accepted. After a few days, load fresh demo data |
+| "Another program is already using port 3000" | Close that program, or change `PORT` in `backend\.env` |
+| `start.cmd internet` ends with a message about Cloudflare | Try again later. At home, the normal `start.cmd` works without it |
+| The internet address worked and then stopped | The PC slept, lost its internet or was restarted. Run `start.cmd internet` again and scan the new code |
+| "Too many wrong tries" | Wait 15 minutes, or run `stop.cmd` and `start.cmd` |
+| Power cut | Switch the PC on and run `start.cmd`. Saved rides are still there |
+
+The programs write down what they do in `D:\SCD-Mobile-App\tools\logs`.
+
+## Change something
+
+After a change in the first four rows, run `stop.cmd` and `start.cmd`.
+
+| What | Where |
+|---|---|
+| Fares, commission, cancellation fee, time limits, only COMSATS emails | `backend\config\business-rules.json` |
+| Places | `backend\db\seed\locations.json` |
+| Passwords, port, AI model, AI off (`AI_PROVIDER=off`) | `backend\.env` |
+| What the AI is told | `backend\src\ai\instructions.md` |
+| Colours, light and dark | `carp_app\lib\theme\app_theme.dart`, then build a new APK |
+
+`backend\.env` holds passwords and is not in Git. Never send it to anyone or paste it into a chat.
+
+## Demo data and the database
+
+| Command | What it does |
+|---|---|
+| `scripts\demo-data.cmd` | Deletes all accounts and rides, then creates 25 riders, 10 drivers with vehicles, 200 past rides and 8 upcoming ones. It asks first |
+| `scripts\demo-data.cmd dump` | Saves the demo data as `backend\db\dump\carp-demo-data.sql` |
+
+To load the dump into a new, empty database called `carp_copy`, run this in PowerShell in this folder, while Carp is running. The password is next to `PGPASSWORD` in `backend\.env`.
+
+```powershell
+$bin = "..\..\tools\postgres\bin"
+& $bin\createdb.exe -h 127.0.0.1 -p 5433 -U carp carp_copy
+& $bin\psql.exe -h 127.0.0.1 -p 5433 -U carp -d carp_copy -f backend\db\dump\carp-demo-data.sql
+```
+
+To look at the real data, for example at the newest rides:
+
+```powershell
+& $bin\psql.exe -h 127.0.0.1 -p 5433 -U carp -d carp -c "SELECT id, status, pickup_at, booked_by FROM rides ORDER BY id DESC LIMIT 5"
+```
+
+## Build and test
+
+| Command | What it does |
+|---|---|
+| `scripts\build-apk.cmd` | Builds the app and saves it as `D:\SCD-Mobile-App\APK\Carp.apk`. Takes 2 to 5 minutes. Run `stop.cmd` first, because it needs a lot of memory |
+| `npm test` in `backend` | 83 tests of the backend, in about 20 seconds. They use their own database. Carp must be running |
+| `npm run test:ai` in `backend` | Sends 84 chats to the real AI and saves the result in `docs\ai-test`. Takes about 10 minutes |
+
+**Keep a copy of `tools\signing` and `carp_app\android\key.properties`.** They sign the APK. Without them, a new version can't be installed over the old one.
+
+## Set it up on another PC
+
+You need Windows 11, 16 GB of memory and about 25 GB of space. The AI model needs a graphics card with 8 GB. Without one, set `AI_PROVIDER=off` in `backend\.env` and use the form.
+
+1. Create a folder, for example `D:\SCD-Mobile-App`, and clone this repository into it as `code`:
+   ```
+   git clone https://github.com/talalnasir25/Software-Construction-and-Development D:\SCD-Mobile-App\code
+   ```
+2. Install [Node.js 24](https://nodejs.org) or newer.
+3. Create the folder `D:\SCD-Mobile-App\tools` and put these programs into it. The first two are needed.
+
+| Program | Unpack or save it so that this file exists |
+|---|---|
+| [PostgreSQL 18.7](https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip) (the zip holds a folder `pgsql`: rename it to `postgres`) | `tools\postgres\bin\pg_ctl.exe` |
+| [Ollama 0.40.26](https://github.com/ollama/ollama/releases/download/v0.40.26/ollama-windows-amd64.zip) | `tools\ollama\ollama.exe` |
+| [cloudflared](https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe), only for the internet address (rename the file) | `tools\cloudflared\cloudflared.exe` |
+| [Flutter 3.47.8](https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.47.8-stable.zip), only for building the APK | `tools\flutter\bin\flutter.bat` |
+| Android SDK, only for building the APK. The easiest way is [Android Studio](https://developer.android.com/studio), which also brings Java | `tools\android-sdk\platform-tools\adb.exe` |
+
+4. Download the AI model (6.6 GB). In PowerShell, in the folder of this README:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\ai.ps1 download
+   ```
+5. Allow phones in your home network to reach the PC. In PowerShell **as administrator**:
+   ```powershell
+   New-NetFirewallRule -DisplayName "Carp backend (home network only)" -Direction Inbound -Protocol TCP -LocalPort 3000 -Profile Private -Action Allow
+   ```
+6. Double-click `start.cmd`. The first start creates the database and the passwords by itself.
+7. Run `scripts\demo-data.cmd` for the demo accounts.
+
+An APK that is built on another PC gets another signature, unless you copy the signing files too.
+
+## More
+
+- [docs/PLAN.md](docs/PLAN.md): how everything fits together, the database, the API, the AI agent and every assumption
+- [docs/PROGRESS.md](docs/PROGRESS.md): what is finished and how it was checked
+- [docs/BLOCKED.md](docs/BLOCKED.md): what is still waiting for something
+- The app was tested on Android only. The `ios` and `web` folders are Flutter's defaults.
+- The old carpool version is saved in Git under the tag `carpool-demo`.
+
+Place positions © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Icons: Material Icons, Apache License 2.0.

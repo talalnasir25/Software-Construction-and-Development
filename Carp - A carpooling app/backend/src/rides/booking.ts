@@ -39,7 +39,7 @@ export async function planTrip({ pickupId, dropoffId }: z.infer<typeof tripInput
 
 const minute = 60_000;
 
-export function checkPickupTime(pickupAt: Date, now = new Date()): void {
+function checkPickupTime(pickupAt: Date, now = new Date()): void {
   const { minMinutesAhead, maxDaysAhead } = rules.booking;
   const wait = pickupAt.getTime() - now.getTime();
   if (wait < 0) throw new AppError(400, 'PAST_TIME', 'This time has already passed. Please choose a later one.');

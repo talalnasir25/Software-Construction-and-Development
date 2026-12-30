@@ -209,7 +209,7 @@ const amount = /\b(?:rs|pkr|rupees|rup[aie]+y?[ae]?)\.? ?(\d[\d,]*)|(\d[\d,]*) ?
  * Does the AI say that something was booked, cancelled or changed, or name a price that no tool
  * has given? Only the backend knows these things. Also finds "I am booking your ride now".
  */
-export function claimIn(text: string, messages: AiMessage[] = []): Claim {
+function claimIn(text: string, messages: AiMessage[] = []): Claim {
   const sentences = text.split(/(?<=[.!?\n])\s*/).filter((sentence) => !sentence.includes('?') && !negation.test(sentence));
   const says = (pattern: RegExp, topic: RegExp) => sentences.some((sentence) => pattern.test(sentence) || (topic.test(sentence) && !offer.test(sentence)));
   if (says(cancelled, /\bcancel/i)) return 'cancelled';

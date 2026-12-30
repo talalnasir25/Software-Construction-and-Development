@@ -20,7 +20,7 @@ export class AppError extends Error {
 }
 
 /** Turns any error into an AppError. Unknown errors are logged and hidden from the user. */
-export function toAppError(error: unknown): AppError {
+function toAppError(error: unknown): AppError {
   if (error instanceof AppError) return error;
   if (error instanceof z.ZodError) {
     return new AppError(400, 'INVALID_INPUT', error.issues[0]?.message ?? 'Something in this request is not valid.');

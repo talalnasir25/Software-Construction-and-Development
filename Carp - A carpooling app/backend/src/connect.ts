@@ -23,7 +23,7 @@ const page = (address: string) => `<!doctype html>
 <title>Connect Carp</title>
 <style>
   body { font: 17px/1.5 system-ui, sans-serif; max-width: 24rem; margin: 0 auto; padding: 3rem 1.5rem; text-align: center; }
-  a { display: block; margin: 2rem 0; padding: 1rem; border-radius: 1rem; background: #1d4ed8; color: #fff; font-weight: 700; text-decoration: none; }
+  a { display: block; margin: 2rem 0; padding: 1rem; border-radius: 1rem; background: #2563eb; color: #fff; font-weight: 700; text-decoration: none; }
   code { display: block; padding: .75rem; border: 1px solid #8888; border-radius: .75rem; overflow-wrap: anywhere; user-select: all; }
 </style>
 </head>

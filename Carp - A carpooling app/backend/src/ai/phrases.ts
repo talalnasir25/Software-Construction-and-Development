@@ -25,7 +25,7 @@ export const clockText = (hour: number, minute: number): string => `${hour % 12 
 const rupees = (amount: number): string => `Rs ${amount.toLocaleString('en-US')}`;
 
 /** "tomorrow (Fri, 1 Jan) at 8:00 AM" */
-export function whenText(moment: Date, language: Language, now = new Date()): string {
+function whenText(moment: Date, language: Language, now = new Date()): string {
   const { date, time } = islamabadClock(moment);
   const [hour, minute] = time.split(':').map(Number) as [number, number];
   const day = new Date(date).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
@@ -36,7 +36,7 @@ export function whenText(moment: Date, language: Language, now = new Date()): st
 }
 
 /** "G-11 Markaz to NUST, tomorrow (Fri, 1 Jan) at 8:00 AM" */
-export const routeText = ({ pickup, dropoff, pickupAt }: Ride, language: Language): string =>
+const routeText = ({ pickup, dropoff, pickupAt }: Ride, language: Language): string =>
   `${pickup.name} ${language === 'urdu' ? 'se' : 'to'} ${dropoff.name}, ${whenText(pickupAt, language)}`;
 
 /** One line with everything about a ride. */

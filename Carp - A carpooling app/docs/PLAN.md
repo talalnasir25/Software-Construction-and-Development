@@ -1,6 +1,6 @@
 # Plan: Carp becomes a ride booking app
 
-Written and approved on 30 December 2026. [PROGRESS.md](PROGRESS.md) shows which steps are finished.
+Written and approved on 30 December 2026. [PROGRESS.md](PROGRESS.md) shows which steps are finished. Section 13 lists what changed while building.
 
 "(assuming)" marks something I decided because you have not told me yet. Section 11 lists them all.
 
@@ -18,6 +18,7 @@ Written and approved on 30 December 2026. [PROGRESS.md](PROGRESS.md) shows which
 10. Risks
 11. Assumptions
 12. Not in this plan
+13. Changed while building
 
 ---
 
@@ -108,8 +109,10 @@ D:\SCD-Mobile-App\
         .env                   keys and passwords, never in Git
         config\                business-rules.json
         db\migrations\         database tables, one numbered SQL file per change
-        db\seed\               dummy data
+        db\seed\               the places
+        db\dump\               the demo data as one SQL file
         src\auth\  users\  locations\  fares\  rides\  driver\  admin\
+        src\demo\              makes the demo data
         src\ai\                agent, tools and one file per AI provider
         test\
       carp_app\                the Flutter app
@@ -139,10 +142,10 @@ D:\SCD-Mobile-App\
 | `vehicles` | id, driver_id (unique), type (car, bike), model, color, plate (unique), seats |
 | `locations` | id, name, area, city, latitude, longitude |
 | `location_aliases` | location_id, alias, for example "g11", "cui" or "faisal masjid" |
-| `rides` | id, rider_id, driver_id, vehicle_id, pickup_id, dropoff_id, pickup_at, passengers, vehicle_type, distance_km, estimated_fare, final_fare, status, booked_by (form, ai), request_key, cancel_reason, created_at, updated_at |
+| `rides` | id, rider_id, driver_id, vehicle_id, pickup_id, dropoff_id, pickup_at, passengers, vehicle_type, distance_km, estimated_fare, final_fare, commission, cancel_fee, status, booked_by (form, ai), request_key, cancel_reason, created_at, updated_at |
 | `ride_events` | id, ride_id, from_status, to_status, changed_by, created_at |
 | `ai_conversations` | id, rider_id, created_at |
-| `ai_messages` | id, conversation_id, sender (rider, assistant), text, ride_id, created_at |
+| `ai_messages` | id, conversation_id, sender (rider, assistant), text, choices (the buttons), ride_id, request_key, answers (the message it replies to), created_at |
 | `ai_tool_calls` | id, message_id, tool, input, result, succeeded, milliseconds, model |
 | `schema_migrations` | version, applied_at |
 
@@ -233,6 +236,7 @@ One line in `backend/.env` switches it: `AI_PROVIDER=ollama`, `gemini`, `claude`
 | `estimate_fare` | Distance and fare | Both places exist and differ |
 | `find_drivers` | How many drivers could take the ride | Returns only a number, never names or phone numbers |
 | `create_booking` | The saved booking, or an error code | Every rule in 7.4 |
+| `change_booking` | The changed booking, or why not | Only the rider's own ride, only before a driver accepts it, and every rule in 7.4 |
 | `cancel_booking` | Cancelled, or why not | Only the rider's own ride, and only before it starts |
 | `list_my_bookings` | Upcoming rides | Only the rider's own |
 
@@ -245,7 +249,8 @@ The agent never sees the database. It also never chooses whose account to use: e
 3. The AI asks for a tool, the backend runs it and returns the result. This repeats, 8 rounds at most.
 4. If something is unclear, the AI asks one short question.
 5. If everything is clear, the AI calls `create_booking`. The backend checks it and saves it.
-6. The backend builds the "Booked" card from the saved row, with a Cancel button. **The AI's words alone can never show a ride as booked.**
+6. If the AI only talks although everything is clear, the backend asks it again and lets it answer only with a filled-in form. The form goes through the same checks as a tool.
+7. The backend writes the "booked" sentence and the ride card from the saved row, with a Cancel button. **The AI's words alone can never show a ride as booked.**
 
 Your example:
 
@@ -436,6 +441,10 @@ Mine:
 - (assuming) The rider can cancel free of charge before the ride starts. Drivers can't cancel yet.
 - (assuming) A request that no driver accepted is cancelled 15 minutes after its pickup time.
 - (assuming) A driver can't accept two rides whose pickup times are less than 60 minutes apart.
+- (assuming) A driver may start an accepted ride at any time, even before its pickup time. That also makes a demo possible without waiting.
+- (assuming) The rider pays the estimated fare. Without live GPS, the price does not change on the way.
+- (assuming) Rider and driver see each other's phone number only from accepting until the ride is over. Before that, drivers see only the rider's first name.
+- (assuming) A login lasts 30 days.
 - (assuming) Without a number, it is 1 passenger. Without a date, it is today if the time is still ahead. The booking card shows both.
 - (assuming) Without a vehicle wish, it is a car.
 
@@ -444,3 +453,16 @@ Mine:
 ## 12. Not in this plan
 
 These wait for your documents: business model details, your own user flows and UI design, and the teacher's full testing list (integration, system, reliability, security, performance). The scope document, slides, user manual and demo video come after the app works.
+
+---
+
+## 13. Changed while building
+
+| Plan | Now | Why |
+|---|---|---|
+| 6 tools for the AI | 7, with `change_booking` | Riders write "make it 9". Without this tool, the AI booked a second ride or only said that it changed something |
+| The AI answers or uses a tool | If it only talks, it has to fill in a form (7.3) | The local AI often wrote "I am booking your ride" without doing it |
+| 40 test chats | 84 | Every mistake that I found became a new test |
+| `providers/gemini.ts` | Not built | There was no Gemini key |
+| A test with two real AI providers | The local AI, and a scripted one in the tests | The same reason |
+| Internet tunnel | Built, but Cloudflare does not switch the address on | See [BLOCKED.md](BLOCKED.md) |
