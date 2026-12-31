@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/data_builder.dart';
 import '../widgets/offer_widgets.dart';
 import '../widgets/rating_widgets.dart';
+import '../widgets/ride_map.dart';
 import '../widgets/ride_widgets.dart';
 
 /// One ride with its status, fare, contact and history. Riders, drivers and
@@ -66,6 +67,10 @@ class RideDetailsScreen extends StatelessWidget {
       if (ride.status == RideStatus.completed && role != Role.admin) ...[
         const SizedBox(height: Gap.m),
         RatingCard(ride, role: role),
+      ],
+      if (details.map != null) ...[
+        const SizedBox(height: Gap.m),
+        RideMapCard(details, role: role),
       ],
       const SizedBox(height: Gap.m),
       Card(

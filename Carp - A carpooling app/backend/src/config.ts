@@ -44,6 +44,12 @@ export const rules = z
     }),
     drivers: z.object({ minMinutesBetweenRides: z.number().min(0) }),
     nearbyRides: z.object({ maxDistanceKm: z.number().min(0), maxMinutesApart: z.number().min(0) }),
+    // Whole numbers only, because live-map.ts writes them straight into the SQL.
+    liveMap: z.object({
+      minutesBeforePickup: z.number().int().min(0),
+      endHoursAfterPickup: z.number().int().min(1),
+      forgetAfterMinutes: z.number().int().min(1),
+    }),
     signup: z.object({ onlyEmailDomain: z.string().toLowerCase() }),
   })
   .parse(JSON.parse(readFileSync(join(backendDir, 'config', 'business-rules.json'), 'utf8')));

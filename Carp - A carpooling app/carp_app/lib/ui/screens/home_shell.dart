@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../domain/account.dart';
@@ -70,6 +72,7 @@ class _HomeShellState extends State<HomeShell> {
   final _opened = {0}; // a page is built at its first visit and then kept
 
   late final AppState _app;
+  Timer? _sharingTimer;
 
   @override
   void initState() {
@@ -78,11 +81,25 @@ class _HomeShellState extends State<HomeShell> {
     _app.tapped.addListener(_openTapped);
     // A tap can also have started the app, before this page was there.
     WidgetsBinding.instance.addPostFrameCallback((_) => _openTapped());
+    if (_app.user?.role == Role.driver) {
+      _checkSharing();
+      _app.changes.addListener(_checkSharing);
+      _sharingTimer = Timer.periodic(const Duration(seconds: 15), (_) => _checkSharing());
+    }
+  }
+
+  /// Android only lets an app that is open start sharing the location. Once started, it goes on by itself.
+  void _checkSharing() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == null || state == AppLifecycleState.resumed) unawaited(_app.sharing.check());
   }
 
   @override
   void dispose() {
     _app.tapped.removeListener(_openTapped);
+    _app.changes.removeListener(_checkSharing);
+    _sharingTimer?.cancel();
+    _app.sharing.stop(); // logged out
     super.dispose();
   }
 

@@ -1,6 +1,6 @@
 # Carp
 
-An Android app for booking rides in Islamabad. A rider fills in a form, or just writes "I need a ride from G-11 to COMSATS tomorrow at 8", and an AI agent shows rides that drivers offer nearby, or posts the ride for all drivers. A driver accepts and completes it, and both rate each other. An admin sees all users and rides.
+An Android app for booking rides in Islamabad. A rider fills in a form, or just writes "I need a ride from G-11 to COMSATS tomorrow at 8", and an AI agent shows rides that drivers offer nearby, or posts the ride for all drivers. A driver accepts and completes it, the rider follows the driver on a live map, and both rate each other. An admin sees all users and rides.
 
 **The PC must be on while the app is used.** The phone only shows the screens. The database, the backend and the AI run on this PC. All data is made up, and no real money is involved.
 
@@ -8,6 +8,7 @@ An Android app for booking rides in Islamabad. A rider fills in a form, or just 
 - [Put the app on your phone](#put-the-app-on-your-phone)
 - [Demo logins](#demo-logins)
 - [Before a demo](#before-a-demo)
+- [The live map](#the-live-map)
 - [Emails and notifications](#emails-and-notifications)
 - [Common problems](#common-problems)
 - [Change something](#change-something)
@@ -96,7 +97,25 @@ A tour that shows everything:
 3. Write `F-10 to Saddar tomorrow 9 pm`. Nobody offers that, so Carp asks if it should post your ride. Tap **Yes, post it**.
 4. Try Roman Urdu: `kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log`. Say `haan` to post it. Then change it: `6 baje kar do`, and tap **6:00 PM**. Then cancel it: `cancel kar do`.
 5. Log out and log in as driver Kashif. Accept a ride, start it and complete it. Then rate the rider. In **Offers**, offer a ride of your own.
-6. Log in as admin and open **Overview**, **Rides** and **Users**.
+6. Show the [live map](#the-live-map).
+7. Log in as admin and open **Overview**, **Rides** and **Users**.
+
+## The live map
+
+Every ride page shows a map with the pickup and the drop-off. From 1 hour before the pickup until the ride ends, it also shows the driver, and it updates every 5 seconds. A tap opens it on the full screen. The map comes from OpenStreetMap: free, without an account or a card. The phone needs internet for it. Without internet, only the points show.
+
+The driver opens the ride and taps **Share my location** once. Later rides share it by themselves, also while another app is open, and Android shows a notification during that time. After the ride it stops. The PC only keeps the newest position and deletes it after 10 minutes.
+
+**With two phones:** book a ride for within the next hour on one, accept it as a driver on the other, and tap **Share my location** there.
+
+**With one phone,** the PC can play the driver:
+
+1. As rider Ayesha, book a car for about 20 minutes from now, for example from PWD to COMSATS.
+2. Log in as driver Kashif and accept it. Log in as Ayesha again and open the ride.
+3. Double-click `scripts\demo-drive.cmd`. Kashif's car drives to the pickup, which takes 90 seconds.
+4. For the second part, start the ride as Kashif and run the file again. The car then drives to the drop-off.
+
+The dotted line is a straight line, not the real way on the roads.
 
 ## Emails and notifications
 
@@ -130,6 +149,8 @@ The demo accounts have no mailbox. For them, the app shows the code on the scree
 | The phone refuses the APK because the developer is not verified | Install it with a [USB cable](#with-a-usb-cable) |
 | "Chat booking isn't available right now" | Wait 2 minutes after the start. If it stays, close games and heavy programs, then run `stop.cmd` and `start.cmd`. The form always works |
 | The driver sees no requests | Is the switch at the top on? A driver only sees rides that fit the vehicle, and none within an hour of a ride that is already accepted. After a few days, load fresh demo data |
+| The map is empty, only the points show | The phone has no internet. The map pictures come from OpenStreetMap, not from the PC |
+| The rider does not see the driver on the map | The driver has to open the ride and tap **Share my location**. It works from 1 hour before the pickup. In a building, GPS can take a minute |
 | No notification arrives | Does `start.cmd` say "Notifications: ready"? Did you allow them on the phone, and log in there? If you closed Carp with **Force stop**, open it once. Xiaomi, Oppo and Vivo phones often need **Autostart** switched on for Carp |
 | The email with the code does not arrive | Look in the spam folder. `start.cmd` says if emails work. After you change your Google password, you need a new app password |
 | The chat shows no nearby rides | A driver has to offer one first, within 2 km of both places. With a time, only rides within 2 hours of it count. Fresh demo data has some for the next two days |
@@ -147,7 +168,7 @@ After a change in the first four rows, run `stop.cmd` and `start.cmd`.
 
 | What | Where |
 |---|---|
-| Fares, commission, cancellation fee, time limits, how near a nearby ride is, only COMSATS emails | `backend\config\business-rules.json` |
+| Fares, commission, cancellation fee, time limits, how near a nearby ride is, when the live map starts, only COMSATS emails | `backend\config\business-rules.json` |
 | Places | `backend\db\seed\locations.json` |
 | Passwords, port, AI model, AI off (`AI_PROVIDER=off`) | `backend\.env` |
 | What the AI is told | `backend\src\ai\instructions.md` |
@@ -162,6 +183,7 @@ After a change in the first four rows, run `stop.cmd` and `start.cmd`.
 | Command | What it does |
 |---|---|
 | `scripts\demo-data.cmd` | Deletes all accounts and rides, then creates 25 riders, 10 drivers with vehicles, 200 past rides with ratings, 8 upcoming ones and 9 offered ones. It asks first |
+| `scripts\demo-drive.cmd` | Moves a demo driver along the route of a ride, for [the live map](#the-live-map) |
 | `scripts\demo-data.cmd dump` | Saves the demo data as `backend\db\dump\carp-demo-data.sql` |
 
 To load the dump into a new, empty database called `carp_copy`, run this in PowerShell in this folder, while Carp is running. The password is next to `PGPASSWORD` in `backend\.env`.
@@ -183,8 +205,8 @@ To look at the real data, for example at the newest rides:
 | Command | What it does |
 |---|---|
 | `scripts\build-apk.cmd` | Builds the app and saves it as `D:\SCD-Mobile-App\APK\Carp.apk`. Takes 1 to 5 minutes. Run `stop.cmd` first, because it needs a lot of memory |
-| `npm test` in `backend` | 174 tests of the backend. They use their own database. Carp must be running. Close games first, because they can make a test run out of time |
-| `flutter test` in `carp_app` | 8 tests of the newest screens, with a pretend backend. Run `. D:\SCD-Mobile-App\tools\env.ps1` first |
+| `npm test` in `backend` | 183 tests of the backend. They use their own database. Carp must be running. Close games first, because they can make a test run out of time |
+| `flutter test` in `carp_app` | 16 tests of the newest screens and the map, with a pretend backend and a pretend GPS. Run `. D:\SCD-Mobile-App\tools\env.ps1` first |
 | `npm run test:ai` in `backend` | Sends 181 chats to the real AI and saves the result in `docs\ai-test`. Takes about 10 minutes |
 
 **Keep a copy of `tools\signing` and `carp_app\android\key.properties`.** They sign the APK. Without them, a new version can't be installed over the old one.
@@ -229,4 +251,4 @@ An APK that is built on another PC gets another signature, unless you copy the s
 - The app was tested on Android only. The `ios` and `web` folders are Flutter's defaults.
 - The old carpool version is saved in Git under the tag `carpool-demo`.
 
-Place positions © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Some sub-sectors are missing on that map, so their positions are calculated from the sectors around them. Icons: Material Icons, Apache License 2.0.
+Map and place positions © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Some sub-sectors are missing on that map, so their positions are calculated from the sectors around them. Icons: Material Icons, Apache License 2.0.

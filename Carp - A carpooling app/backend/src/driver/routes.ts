@@ -1,10 +1,11 @@
-// PUT /driver/online, GET /driver/requests
+// PUT /driver/online, GET /driver/live, PUT /driver/position, GET /driver/requests
 
 import { Router } from 'express';
 import { z } from 'zod';
 import { currentUser, requireLogin } from '../auth/guard.ts';
 import { rules } from '../config.ts';
 import { query } from '../db.ts';
+import { hasLiveRide, positionInput, savePosition } from '../rides/live-map.ts';
 import { gaveBack, selectRide, type Ride } from '../rides/rides.ts';
 import { findUser } from '../users/users.ts';
 
@@ -17,6 +18,15 @@ driverRoutes.put('/driver/online', requireLogin('driver'), async (req, res) => {
   const { online } = onlineInput.parse(req.body);
   await query('UPDATE driver_profiles SET is_online = $2 WHERE user_id = $1', [id, online]);
   res.json({ user: await findUser(id) });
+});
+
+/** The phone asks this first, so it only uses the GPS when somebody needs it. */
+driverRoutes.get('/driver/live', requireLogin('driver'), async (_req, res) => {
+  res.json({ live: await hasLiveRide(currentUser(res).id) });
+});
+
+driverRoutes.put('/driver/position', requireLogin('driver'), async (req, res) => {
+  res.json({ live: await savePosition(currentUser(res).id, positionInput.parse(req.body)) });
 });
 
 /** Open requests that this driver could really take: right vehicle, enough seats, no other ride at that time, not cancelled before. */

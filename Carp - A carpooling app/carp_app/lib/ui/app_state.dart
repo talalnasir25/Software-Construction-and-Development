@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/api_client.dart';
+import '../data/location_sharing.dart';
 import '../data/push.dart';
 import '../data/server_settings.dart';
 import '../data/session_store.dart';
@@ -39,6 +40,9 @@ class AppState extends ChangeNotifier {
 
   final ApiClient api;
   final ThemeController theme;
+
+  /// Only for drivers. HomeShell keeps it going.
+  late final sharing = LocationSharing(api);
   final _session = SessionStore();
 
   /// Lets the app close open pages after logging in or out.

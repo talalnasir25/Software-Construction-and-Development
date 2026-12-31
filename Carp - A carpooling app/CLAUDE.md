@@ -51,6 +51,8 @@ Notes for Claude Code. [README.md](README.md) explains how to use everything, [d
 - **Rides nearby come first.** Before a ride is posted, `showOffers` in `tools.ts` looks for rides that drivers offer (`backend/src/offers`). If there is none, the backend asks before it posts. The tests answer that question with yes by themselves (`say` in `test/chat.ts`, and `test/ai/run.ts`).
 - **The phone number** of an offering driver is only in the data of the card, never in a text for the AI.
 - **An offer has no "taken" status.** It is free as long as it is not withdrawn and its driver has no ride around that time.
+- **The live map:** `backend/src/rides/live-map.ts` decides when a ride is live and who sees the driver. The app (`carp_app/lib/data/location_sharing.dart`) asks it, and never starts the GPS or the permission question by itself.
+- **OpenStreetMap has rules** ([tile policy](https://operations.osmfoundation.org/policies/tiles/)): keep the credit line, the app name in `userAgentPackageName` and the cache, and never load whole areas in advance.
 - **Notifications** (`backend/src/notify`) are sent after a change is saved and never stop it. The app gets its Firebase settings from the backend, so they are not in the APK.
 - **The AI never guesses a time.** `time-check.ts` compares it with the rider's own words, and asks "8:00 AM or 8:00 PM?" when they don't say it.
 - **The AI never guesses a place.** `places-said.ts` finds the places in the rider's own words. If a name fits several, like "askari" or "bahria town", the backend asks with one button per place.

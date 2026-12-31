@@ -110,7 +110,7 @@ export async function startRide(driver: User, rideId: number): Promise<Ride> {
 
 export async function completeRide(driver: User, rideId: number): Promise<Ride> {
   const completed = await moveOwnRide(driver, rideId, 'started', 'completed', async (db, ride) => {
-    const fare = ride.estimatedFare; // there is no live GPS, so the price does not change on the way
+    const fare = ride.estimatedFare; // the price is fixed when booking, whatever way the driver takes
     await query('UPDATE rides SET status = $2, final_fare = $3, commission = $4, updated_at = now() WHERE id = $1', [
       ride.id,
       'completed',

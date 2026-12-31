@@ -46,6 +46,13 @@ Json ride(String status, {Json? ratings}) => {
       'ratings': ratings ?? {'byRider': null, 'byDriver': null},
     };
 
+/// The map of a ride from Soan Garden to COMSATS, with the driver at [driver].
+Json rideMap({bool isLive = false, (double, double)? driver, int secondsAgo = 3}) => {
+      'pickup': {'latitude': 33.5597, 'longitude': 73.1530}, 'dropoff': {'latitude': 33.6518, 'longitude': 73.1566},
+      'isLive': isLive, 'minutesBeforePickup': 60,
+      'driver': driver == null ? null : {'latitude': driver.$1, 'longitude': driver.$2, 'secondsAgo': secondsAgo},
+    };
+
 /// A pretend backend. [answers] maps "GET /rides" to an answer, or to a function that makes one.
 class Backend {
   Backend(this.answers);
@@ -75,6 +82,7 @@ class Backend {
     'GET /rides': {'rides': <Json>[]},
     'GET /driver/requests': {'online': true, 'requests': <Json>[]},
     'GET /driver/offers': {'offers': <Json>[]},
+    'GET /driver/live': {'live': false},
     'GET /ai/messages': {'available': true, 'messages': <Json>[]},
     'GET /locations': {'places': [pwd, comsats, soan]},
   };

@@ -11,6 +11,7 @@
     "start": "node src/server.ts",
     "check": "tsc",
     "test": "node --test \"test/**/*.test.ts\"",
+    "demo:drive": "node src/demo/drive.ts",
     "test:ai": "node test/ai/run.ts"
   },
   "dependencies": {

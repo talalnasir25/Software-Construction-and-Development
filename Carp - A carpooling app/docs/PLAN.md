@@ -143,6 +143,7 @@ D:\SCD-Mobile-App\
 | `locations` | id, name, area, city, latitude, longitude |
 | `location_aliases` | location_id, alias, for example "g11", "cui" or "faisal masjid" |
 | `offers` | id, driver_id, pickup_id, dropoff_id, pickup_at, withdrawn_at, created_at. A ride that a driver offers |
+| `driver_positions` | driver_id, latitude, longitude, saved_at. Where a driver is right now, for the live map. One line per driver |
 | `ratings` | ride_id, rated_by, rated_user, stars (1 to 5), comment, created_at |
 | `password_resets` | The hashed code of a "Forgot password" email, and how often it was tried |
 | `rides` | id, rider_id, driver_id, vehicle_id, pickup_id, dropoff_id, pickup_at, passengers, vehicle_type, distance_km, estimated_fare, final_fare, commission, cancel_fee, status, booked_by (form, ai), request_key, cancel_reason, created_at, updated_at |
@@ -197,6 +198,8 @@ It goes back to `requested` if the driver cancels before the pickup time. Then o
 | `GET /driver/offers`, `POST /driver/offers`, `DELETE /driver/offers/:id` | driver | Own offers |
 | `PUT /driver/online` | driver | Go online or offline |
 | `GET /driver/requests` | driver | Open requests that fit the vehicle |
+| `GET /driver/live` | driver | Is there a live ride, so that the phone should share its position? |
+| `PUT /driver/position` | driver | Saves the position during a live ride. The answer tells the phone when to stop |
 | `POST /rides/:id/accept`, `/start`, `/complete` | driver | Move the ride forward |
 | `GET /ai/status` | rider | Is chat booking available? |
 | `GET /ai/messages`, `POST /ai/messages`, `DELETE /ai/messages` | rider | Read the chat, send a message, start over |
@@ -453,7 +456,10 @@ Mine:
 - (assuming) The app keeps the name Carp, and its text is in English. The agent answers in the language the rider uses, English or Roman Urdu.
 - (assuming) One role per account. The admin account comes from the dummy data, so nobody can sign up as admin.
 - (assuming) Any email can sign up, and no confirmation email is sent. The owner wants it to stay like this.
-- (assuming) No live GPS map. Places come from a saved list for Islamabad and Rawalpindi.
+- (assuming) Places come from a saved list for Islamabad and Rawalpindi.
+- (assuming) The live map uses OpenStreetMap (asked for by the owner, because it is free). It shows the driver from 1 hour before the pickup until the ride ends, at most 6 hours after the pickup time. Only the rider, the driver and the admin see it.
+- (assuming) Only the newest position of a driver is kept, for 10 minutes. There is no history.
+- (assuming) The map draws a straight line between the places, not the way on the roads. The rider's own position is not used.
 - (assuming) Distance is the straight line between two places times 1.3.
 - (assuming) Fares until you give me the business model: car Rs 150 plus Rs 50 per km, bike Rs 60 plus Rs 22 per km, 10% commission.
 - (assuming) Payment is cash to the driver, outside the app.
@@ -461,7 +467,7 @@ Mine:
 - (assuming) A request that no driver accepted is cancelled 15 minutes after its pickup time.
 - (assuming) A driver can't accept two rides whose pickup times are less than 60 minutes apart.
 - (assuming) A driver may start an accepted ride at any time, even before its pickup time. That also makes a demo possible without waiting.
-- (assuming) The rider pays the estimated fare. Without live GPS, the price does not change on the way.
+- (assuming) The rider pays the estimated fare. The price does not change on the way, whatever way the driver takes.
 - (assuming) Rider and driver see each other's phone number only from accepting until the ride is over. Before that, drivers see only the rider's first name. The exception is a driver who offers a ride: riders who search near that route see the number, because they should be able to call first (asked for by the owner).
 - (assuming) An offered ride is for one rider and that rider's group. Seats are not shared between strangers. It costs the normal fare of the driver's route.
 - (assuming) Who takes an offered ride has booked it at once. The driver does not confirm again.

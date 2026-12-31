@@ -1,5 +1,7 @@
 // Places and rides. Plain data, filled from the backend's JSON.
 
+import 'package:latlong2/latlong.dart';
+
 import 'account.dart';
 
 class Place {
@@ -152,13 +154,49 @@ class RideEvent {
   final bool driverLeft;
 }
 
+/// Where everything is. The driver is only there while the ride is live: shortly before the pickup, and until the end.
+class RideMap {
+  const RideMap({
+    required this.pickup,
+    required this.dropoff,
+    required this.isLive,
+    required this.minutesBeforePickup,
+    this.driver,
+    this.secondsAgo = 0,
+  });
+
+  factory RideMap.fromJson(Map<String, dynamic> json) {
+    LatLng point(Map<String, dynamic> json) =>
+        LatLng((json['latitude'] as num).toDouble(), (json['longitude'] as num).toDouble());
+    final driver = json['driver'] as Map<String, dynamic>?;
+    return RideMap(
+      pickup: point(json['pickup'] as Map<String, dynamic>),
+      dropoff: point(json['dropoff'] as Map<String, dynamic>),
+      isLive: json['isLive'] as bool,
+      minutesBeforePickup: json['minutesBeforePickup'] as int,
+      driver: driver == null ? null : point(driver),
+      secondsAgo: driver?['secondsAgo'] as int? ?? 0,
+    );
+  }
+
+  final LatLng pickup;
+  final LatLng dropoff;
+  final bool isLive;
+  final int minutesBeforePickup;
+  final LatLng? driver;
+
+  /// How old the driver's position is.
+  final int secondsAgo;
+}
+
 class RideDetails {
-  const RideDetails({required this.ride, required this.events, required this.cancelFeeNow});
+  const RideDetails({required this.ride, required this.events, required this.cancelFeeNow, this.map});
 
   factory RideDetails.fromJson(Map<String, dynamic> json) => RideDetails(
         ride: Ride.fromJson(json['ride'] as Map<String, dynamic>),
         events: [for (final event in json['events'] as List<dynamic>) RideEvent.fromJson(event as Map<String, dynamic>)],
         cancelFeeNow: json['cancelFeeNow'] as int,
+        map: json['map'] == null ? null : RideMap.fromJson(json['map'] as Map<String, dynamic>),
       );
 
   final Ride ride;
@@ -166,6 +204,9 @@ class RideDetails {
 
   /// What cancelling would cost the rider right now, in rupees.
   final int cancelFeeNow;
+
+  /// Missing if the backend on the PC is older than the app.
+  final RideMap? map;
 }
 
 class FareEstimate {

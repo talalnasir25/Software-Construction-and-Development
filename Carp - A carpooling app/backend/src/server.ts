@@ -8,6 +8,7 @@ import { loadPlaces } from './locations/load-places.ts';
 import { checkMail } from './mail.ts';
 import { migrate } from './migrate.ts';
 import { startPush } from './notify/firebase.ts';
+import { forgetOldPositions } from './rides/live-map.ts';
 import { cancelExpiredRides } from './rides/status.ts';
 import { setUpAdmin } from './users/admin.ts';
 
@@ -17,6 +18,7 @@ await loadPlaces();
 await setUpAdmin();
 await cancelExpiredRides();
 setInterval(() => cancelExpiredRides().catch((error) => console.error('Cancelling old requests failed:', error.message)), 60_000);
+setInterval(() => forgetOldPositions().catch((error) => console.error('Deleting old positions failed:', error.message)), 60_000);
 
 const server = createApp().listen(env.PORT);
 server.on('listening', () => console.log(new Date().toISOString(), `Backend is running on port ${env.PORT}.`));

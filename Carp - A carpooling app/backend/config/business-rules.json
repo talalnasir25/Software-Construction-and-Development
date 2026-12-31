@@ -28,6 +28,12 @@
     "maxMinutesApart": 120
   },
 
+  "liveMap": {
+    "minutesBeforePickup": 60,
+    "endHoursAfterPickup": 6,
+    "forgetAfterMinutes": 10
+  },
+
   "signup": {
     "onlyEmailDomain": ""
   }

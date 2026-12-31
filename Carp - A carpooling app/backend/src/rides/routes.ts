@@ -6,6 +6,7 @@ import { currentUser, requireLogin } from '../auth/guard.ts';
 import { AppError } from '../errors.ts';
 import { faresFor } from '../fares/fares.ts';
 import { createRide, planTrip, rideInput, tripInput } from './booking.ts';
+import { mapOf } from './live-map.ts';
 import { rateRide, ratingInput } from './ratings.ts';
 import { eventsOf, findRide, maySee, rideFor, ridesOf } from './rides.ts';
 import { acceptRide, cancelAsDriver, cancelFeeOf, cancelRide, completeRide, startRide } from './status.ts';
@@ -42,7 +43,7 @@ rideRoutes.get('/rides/:id', requireLogin(), async (req, res) => {
   const ride = await findRide(rideId(req));
   // Someone else's ride looks the same as no ride at all.
   if (!ride || !maySee(user, ride)) throw new AppError(404, 'RIDE_NOT_FOUND', 'This ride does not exist.');
-  res.json({ ride: rideFor(user, ride), events: await eventsOf(ride.id), cancelFeeNow: cancelFeeOf(ride) });
+  res.json({ ride: rideFor(user, ride), events: await eventsOf(ride.id), cancelFeeNow: cancelFeeOf(ride), map: await mapOf(ride) });
 });
 
 rideRoutes.post('/rides/:id/cancel', requireLogin('rider', 'driver'), async (req, res) => {

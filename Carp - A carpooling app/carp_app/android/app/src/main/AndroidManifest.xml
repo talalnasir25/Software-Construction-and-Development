@@ -1,6 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The app talks to the backend on the PC. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The live map: a driver shares the position during a ride, also while another app is open.
+         Not ACCESS_BACKGROUND_LOCATION: the sharing always starts while Carp is open, with a notification. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
 
     <!-- No backups: a copied login token would not work on another phone. -->
     <application
