@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict fTy7hdbmQqQojEgAhzBa4PPWtlcmW0akFEZEkCCnbeXeqVWAM1lT91nZrc5P4I7
+\restrict pri5jkgVO9BWS6Yatv52ORnn0n1rBaYdkdgZT4FDTlFLHoUcfZDgpBGiu0GZOMR
 
 -- Dumped from database version 18.7
 -- Dumped by pg_dump version 18.7
@@ -322,6 +322,7 @@ CREATE TABLE public.vehicles (
     color text NOT NULL,
     plate text NOT NULL,
     seats integer NOT NULL,
+    is_current boolean DEFAULT true NOT NULL,
     CONSTRAINT vehicles_seats_check CHECK ((seats >= 1)),
     CONSTRAINT vehicles_type_check CHECK ((type = ANY (ARRAY['car'::text, 'bike'::text])))
 );
@@ -527,24 +528,34 @@ alipur	235
 ali pur farash	235
 ghauri phase 1	237
 ghauri town 1	237
+ghauri 1	237
 ghauri phase 2	238
 ghauri town 2	238
+ghauri 2	238
 ghauri phase 3	239
 ghauri town 3	239
+ghauri 3	239
 ghauri phase 4a	240
 ghauri town 4a	240
+ghauri 4a	240
 ghauri phase 4b	241
 ghauri town 4b	241
+ghauri 4b	241
 ghauri phase 4c	242
 ghauri town 4c	242
+ghauri 4c	242
 ghauri phase 5	243
 ghauri town 5	243
+ghauri 5	243
 ghauri phase 5a	244
 ghauri town 5a	244
+ghauri 5a	244
 ghauri phase 5b	245
 ghauri town 5b	245
+ghauri 5b	245
 ghauri phase 7	246
 ghauri town 7	246
+ghauri 7	246
 national police foundation	250
 police foundation o-9	250
 o-9	250
@@ -631,13 +642,20 @@ airport housing	306
 airport housing scheme	306
 airport society sector 1	307
 airport housing sector 1	307
+airport housing society 1	307
+airport society 1	307
 airport society sector 2	308
 airport housing sector 2	308
+airport housing society 2	308
+airport society 2	308
 airport society sector 3	309
 airport housing sector 3	309
+airport housing society 3	309
+airport society 3	309
 airport society sector 4	310
 airport housing sector 4	310
-gulrez	311
+airport housing society 4	310
+airport society 4	310
 gulraiz housing society	311
 gulraiz housing scheme	311
 gulraiz colony	311
@@ -1863,16 +1881,16 @@ COPY public.ride_events (id, ride_id, from_status, to_status, changed_by, create
 726	200	requested	accepted	32	2026-12-30 10:27:48.946+05
 727	200	accepted	started	32	2026-12-30 19:02:00+05
 728	200	started	completed	32	2026-12-30 19:50:21.428+05
-729	201	\N	requested	13	2026-12-31 14:17:24.064+05
-730	202	\N	requested	1	2026-12-31 14:18:24.064+05
-731	202	requested	accepted	26	2026-12-31 14:24:51.024+05
-732	203	\N	requested	8	2026-12-31 14:20:24.064+05
-733	204	\N	requested	16	2026-12-31 14:30:24.064+05
-734	205	\N	requested	19	2026-12-31 14:42:24.064+05
-735	206	\N	requested	10	2026-12-31 14:48:24.064+05
-736	207	\N	requested	2	2026-12-31 14:50:24.064+05
-737	207	requested	accepted	27	2026-12-31 14:51:28.845+05
-738	208	\N	requested	5	2026-12-31 14:53:24.064+05
+729	201	\N	requested	13	2026-12-31 16:27:36+05
+730	202	\N	requested	1	2026-12-31 16:28:36+05
+731	202	requested	accepted	26	2026-12-31 16:35:02.937+05
+732	203	\N	requested	8	2026-12-31 16:30:36+05
+733	204	\N	requested	16	2026-12-31 16:40:36+05
+734	205	\N	requested	19	2026-12-31 16:52:36+05
+735	206	\N	requested	10	2026-12-31 16:58:36+05
+736	207	\N	requested	2	2026-12-31 17:00:36+05
+737	207	requested	accepted	27	2026-12-31 17:01:40.768+05
+738	208	\N	requested	5	2026-12-31 17:03:36+05
 \.
 
 
@@ -2081,14 +2099,14 @@ COPY public.rides (id, rider_id, driver_id, vehicle_id, pickup_id, dropoff_id, p
 198	14	33	8	165	204	2026-12-29 16:10:00+05	2	car	4.2	360	360	36	0	completed	form	demo-1798527180000-1798542600000	\N	2026-12-29 11:53:00+05	2026-12-29 16:32:00+05
 199	2	34	9	171	125	2026-12-30 16:25:00+05	1	bike	7.6	228	228	23	0	completed	ai	demo-1798580160000-1798629900000	\N	2026-12-30 02:36:00+05	2026-12-30 16:50:17.142+05
 200	5	32	7	167	13	2026-12-30 19:05:00+05	2	car	20.7	1185	1185	119	0	completed	ai	demo-1798593600000-1798639500000	\N	2026-12-30 06:20:00+05	2026-12-30 19:50:21.428+05
-201	13	\N	\N	75	174	2027-01-01 11:00:00+05	1	bike	3.1	129	\N	\N	0	requested	form	demo-1798708644064-1798783200000	\N	2026-12-31 14:17:24.064+05	2026-12-31 14:17:24.064+05
-202	1	26	1	44	177	2027-01-01 17:00:00+05	2	car	4.8	390	\N	\N	0	accepted	form	demo-1798708704064-1798804800000	\N	2026-12-31 14:18:24.064+05	2026-12-31 14:24:51.024+05
-203	8	\N	\N	13	167	2026-12-31 18:10:00+05	1	bike	20.7	516	\N	\N	0	requested	ai	demo-1798708824064-1798722600000	\N	2026-12-31 14:20:24.064+05	2026-12-31 14:20:24.064+05
-204	16	\N	\N	204	165	2027-01-01 13:00:00+05	2	car	4.2	360	\N	\N	0	requested	ai	demo-1798709424064-1798790400000	\N	2026-12-31 14:30:24.064+05	2026-12-31 14:30:24.064+05
-205	19	\N	\N	208	34	2027-01-01 19:00:00+05	4	car	30.5	1675	\N	\N	0	requested	form	demo-1798710144064-1798812000000	\N	2026-12-31 14:42:24.064+05	2026-12-31 14:42:24.064+05
-206	10	\N	\N	266	195	2027-01-01 06:00:00+05	3	car	35.7	1935	\N	\N	0	requested	ai	demo-1798710504064-1798765200000	\N	2026-12-31 14:48:24.064+05	2026-12-31 14:48:24.064+05
-207	2	27	2	122	166	2027-01-01 09:30:00+05	1	bike	10.5	291	\N	\N	0	accepted	ai	demo-1798710624064-1798777800000	\N	2026-12-31 14:50:24.064+05	2026-12-31 14:51:28.845+05
-208	5	\N	\N	91	162	2026-12-31 16:25:00+05	1	car	15.0	900	\N	\N	0	requested	form	demo-1798710804064-1798716300000	\N	2026-12-31 14:53:24.064+05	2026-12-31 14:53:24.064+05
+201	13	\N	\N	75	174	2027-01-01 11:00:00+05	1	bike	3.1	129	\N	\N	0	requested	form	demo-1798716456000-1798783200000	\N	2026-12-31 16:27:36+05	2026-12-31 16:27:36+05
+202	1	26	1	44	177	2027-01-01 17:00:00+05	2	car	4.8	390	\N	\N	0	accepted	form	demo-1798716516000-1798804800000	\N	2026-12-31 16:28:36+05	2026-12-31 16:35:02.937+05
+203	8	\N	\N	13	167	2026-12-31 20:20:00+05	1	bike	20.7	516	\N	\N	0	requested	ai	demo-1798716636000-1798730400000	\N	2026-12-31 16:30:36+05	2026-12-31 16:30:36+05
+204	16	\N	\N	204	165	2027-01-01 13:00:00+05	2	car	4.2	360	\N	\N	0	requested	ai	demo-1798717236000-1798790400000	\N	2026-12-31 16:40:36+05	2026-12-31 16:40:36+05
+205	19	\N	\N	208	34	2027-01-01 19:00:00+05	4	car	30.5	1675	\N	\N	0	requested	form	demo-1798717956000-1798812000000	\N	2026-12-31 16:52:36+05	2026-12-31 16:52:36+05
+206	10	\N	\N	266	195	2027-01-01 06:00:00+05	3	car	35.7	1935	\N	\N	0	requested	ai	demo-1798718316000-1798765200000	\N	2026-12-31 16:58:36+05	2026-12-31 16:58:36+05
+207	2	27	2	122	166	2027-01-01 09:30:00+05	1	bike	10.5	291	\N	\N	0	accepted	ai	demo-1798718436000-1798777800000	\N	2026-12-31 17:00:36+05	2026-12-31 17:01:40.768+05
+208	5	\N	\N	91	162	2026-12-31 18:35:00+05	1	car	15.0	900	\N	\N	0	requested	form	demo-1798718616000-1798724100000	\N	2026-12-31 17:03:36+05	2026-12-31 17:03:36+05
 \.
 
 
@@ -2097,10 +2115,11 @@ COPY public.rides (id, rider_id, driver_id, vehicle_id, pickup_id, dropoff_id, p
 --
 
 COPY public.schema_migrations (version, applied_at) FROM stdin;
-001_places.sql	2026-12-31 15:07:21.858913+05
-002_accounts.sql	2026-12-31 15:07:21.858913+05
-003_rides.sql	2026-12-31 15:07:21.858913+05
-004_ai_chat.sql	2026-12-31 15:07:21.858913+05
+001_places.sql	2026-12-31 17:17:33.789405+05
+002_accounts.sql	2026-12-31 17:17:33.789405+05
+003_rides.sql	2026-12-31 17:17:33.789405+05
+004_ai_chat.sql	2026-12-31 17:17:33.789405+05
+005_vehicle_history.sql	2026-12-31 17:17:33.789405+05
 \.
 
 
@@ -2117,41 +2136,41 @@ COPY public.sessions (id, user_id, token_hash, created_at, expires_at) FROM stdi
 --
 
 COPY public.users (id, full_name, email, phone, password_hash, role, is_active, created_at) FROM stdin;
-1	Ayesha Tariq	ayesha.tariq@example.com	0300-0000001	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-02 12:00:00+05
-2	Hamza Rauf	hamza.rauf@example.com	0300-0000002	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-09-20 17:00:00+05
-3	Zainab Qureshi	zainab.qureshi@example.com	0300-0000003	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-19 11:00:00+05
-4	Saad Mirza	saad.mirza@example.com	0300-0000004	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-09-19 20:00:00+05
-5	Hira Javed	hira.javed@example.com	0300-0000005	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-11 08:00:00+05
-6	Danish Iqbal	danish.iqbal@example.com	0300-0000006	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-24 17:00:00+05
-7	Mahnoor Sheikh	mahnoor.sheikh@example.com	0300-0000007	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-06 09:00:00+05
-8	Usama Bhatti	usama.bhatti@example.com	0300-0000008	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-17 12:00:00+05
-9	Iqra Nadeem	iqra.nadeem@example.com	0300-0000009	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-05 21:00:00+05
-10	Fahad Kiyani	fahad.kiyani@example.com	0300-0000010	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-09-26 08:00:00+05
-11	Sana Waheed	sana.waheed@example.com	0300-0000011	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-16 12:00:00+05
-12	Taha Rizwan	taha.rizwan@example.com	0300-0000012	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-09-14 22:00:00+05
-13	Laiba Akhtar	laiba.akhtar@example.com	0300-0000013	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-09-05 19:00:00+05
-14	Omer Farid	omer.farid@example.com	0300-0000014	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-12 12:00:00+05
-15	Maryam Siddiqui	maryam.siddiqui@example.com	0300-0000015	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-04 12:00:00+05
-16	Junaid Awan	junaid.awan@example.com	0300-0000016	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-09-20 20:00:00+05
-17	Nimra Yousaf	nimra.yousaf@example.com	0300-0000017	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-11 21:00:00+05
-18	Haris Mughal	haris.mughal@example.com	0300-0000018	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-23 08:00:00+05
-19	Areeba Latif	areeba.latif@example.com	0300-0000019	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-09 19:00:00+05
-20	Shayan Butt	shayan.butt@example.com	0300-0000020	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-09-16 13:00:00+05
-21	Komal Zafar	komal.zafar@example.com	0300-0000021	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-09-03 18:00:00+05
-22	Waleed Anjum	waleed.anjum@example.com	0300-0000022	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-09-22 13:00:00+05
-23	Rabia Hanif	rabia.hanif@example.com	0300-0000023	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-26 22:00:00+05
-24	Talha Sohail	talha.sohail@example.com	0300-0000024	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-10-17 22:00:00+05
-25	Eman Rashid	eman.rashid@example.com	0300-0000025	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	rider	t	2026-09-11 12:00:00+05
-26	Kashif Gill	kashif.gill@example.com	0300-0000051	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	driver	t	2026-09-30 10:00:00+05
-27	Naveed Lodhi	naveed.lodhi@example.com	0300-0000052	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	driver	t	2026-09-03 17:00:00+05
-28	Rizwan Satti	rizwan.satti@example.com	0300-0000053	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	driver	t	2026-09-09 19:00:00+05
-29	Asif Gondal	asif.gondal@example.com	0300-0000054	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	driver	t	2026-09-24 14:00:00+05
-30	Imtiaz Raja	imtiaz.raja@example.com	0300-0000055	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	driver	t	2026-09-29 19:00:00+05
-31	Zubair Khattak	zubair.khattak@example.com	0300-0000056	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	driver	t	2026-09-15 16:00:00+05
-32	Waqas Haider	waqas.haider@example.com	0300-0000057	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	driver	t	2026-09-20 22:00:00+05
-33	Faisal Janjua	faisal.janjua@example.com	0300-0000058	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	driver	t	2026-10-07 08:00:00+05
-34	Adeel Minhas	adeel.minhas@example.com	0300-0000059	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	driver	t	2026-10-17 09:00:00+05
-35	Sajid Kayani	sajid.kayani@example.com	0300-0000060	scrypt$32768$8$3$yyLCwX1CTBNb2uxRWCuNJg==$7MqrskWIsWv/nWUX2Ct19AuiC2WuqvOMVP4rtuJEz8M=	driver	t	2026-09-04 21:00:00+05
+1	Ayesha Tariq	ayesha.tariq@example.com	0300-0000001	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-02 12:00:00+05
+2	Hamza Rauf	hamza.rauf@example.com	0300-0000002	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-20 17:00:00+05
+3	Zainab Qureshi	zainab.qureshi@example.com	0300-0000003	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-19 11:00:00+05
+4	Saad Mirza	saad.mirza@example.com	0300-0000004	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-19 20:00:00+05
+5	Hira Javed	hira.javed@example.com	0300-0000005	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-11 08:00:00+05
+6	Danish Iqbal	danish.iqbal@example.com	0300-0000006	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-24 17:00:00+05
+7	Mahnoor Sheikh	mahnoor.sheikh@example.com	0300-0000007	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-06 09:00:00+05
+8	Usama Bhatti	usama.bhatti@example.com	0300-0000008	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-17 12:00:00+05
+9	Iqra Nadeem	iqra.nadeem@example.com	0300-0000009	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-05 21:00:00+05
+10	Fahad Kiyani	fahad.kiyani@example.com	0300-0000010	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-26 08:00:00+05
+11	Sana Waheed	sana.waheed@example.com	0300-0000011	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-16 12:00:00+05
+12	Taha Rizwan	taha.rizwan@example.com	0300-0000012	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-14 22:00:00+05
+13	Laiba Akhtar	laiba.akhtar@example.com	0300-0000013	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-05 19:00:00+05
+14	Omer Farid	omer.farid@example.com	0300-0000014	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-12 12:00:00+05
+15	Maryam Siddiqui	maryam.siddiqui@example.com	0300-0000015	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-04 12:00:00+05
+16	Junaid Awan	junaid.awan@example.com	0300-0000016	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-20 20:00:00+05
+17	Nimra Yousaf	nimra.yousaf@example.com	0300-0000017	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-11 21:00:00+05
+18	Haris Mughal	haris.mughal@example.com	0300-0000018	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-23 08:00:00+05
+19	Areeba Latif	areeba.latif@example.com	0300-0000019	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-09 19:00:00+05
+20	Shayan Butt	shayan.butt@example.com	0300-0000020	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-16 13:00:00+05
+21	Komal Zafar	komal.zafar@example.com	0300-0000021	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-03 18:00:00+05
+22	Waleed Anjum	waleed.anjum@example.com	0300-0000022	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-22 13:00:00+05
+23	Rabia Hanif	rabia.hanif@example.com	0300-0000023	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-26 22:00:00+05
+24	Talha Sohail	talha.sohail@example.com	0300-0000024	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-17 22:00:00+05
+25	Eman Rashid	eman.rashid@example.com	0300-0000025	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-11 12:00:00+05
+26	Kashif Gill	kashif.gill@example.com	0300-0000051	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-30 10:00:00+05
+27	Naveed Lodhi	naveed.lodhi@example.com	0300-0000052	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-03 17:00:00+05
+28	Rizwan Satti	rizwan.satti@example.com	0300-0000053	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-09 19:00:00+05
+29	Asif Gondal	asif.gondal@example.com	0300-0000054	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-24 14:00:00+05
+30	Imtiaz Raja	imtiaz.raja@example.com	0300-0000055	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-29 19:00:00+05
+31	Zubair Khattak	zubair.khattak@example.com	0300-0000056	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-15 16:00:00+05
+32	Waqas Haider	waqas.haider@example.com	0300-0000057	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-20 22:00:00+05
+33	Faisal Janjua	faisal.janjua@example.com	0300-0000058	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-10-07 08:00:00+05
+34	Adeel Minhas	adeel.minhas@example.com	0300-0000059	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-10-17 09:00:00+05
+35	Sajid Kayani	sajid.kayani@example.com	0300-0000060	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-04 21:00:00+05
 \.
 
 
@@ -2159,17 +2178,17 @@ COPY public.users (id, full_name, email, phone, password_hash, role, is_active, 
 -- Data for Name: vehicles; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.vehicles (id, driver_id, type, model, color, plate, seats) FROM stdin;
-1	26	car	Suzuki Alto	White	ISB-1001	4
-2	27	bike	Honda CD 70	Red	ISB-1002	1
-3	28	car	Toyota Corolla	Silver	ISB-1003	4
-4	29	car	Suzuki Cultus	Grey	ISB-1004	4
-5	30	car	Honda City	Black	ISB-1005	4
-6	31	bike	Yamaha YBR 125	Black	ISB-1006	1
-7	32	car	Suzuki Wagon R	Blue	ISB-1007	4
-8	33	car	KIA Picanto	White	ISB-1008	3
-9	34	bike	Honda CG 125	Black	ISB-1009	1
-10	35	car	Toyota Yaris	White	ISB-1010	4
+COPY public.vehicles (id, driver_id, type, model, color, plate, seats, is_current) FROM stdin;
+1	26	car	Suzuki Alto	White	ISB-1001	4	t
+2	27	bike	Honda CD 70	Red	ISB-1002	1	t
+3	28	car	Toyota Corolla	Silver	ISB-1003	4	t
+4	29	car	Suzuki Cultus	Grey	ISB-1004	4	t
+5	30	car	Honda City	Black	ISB-1005	4	t
+6	31	bike	Yamaha YBR 125	Black	ISB-1006	1	t
+7	32	car	Suzuki Wagon R	Blue	ISB-1007	4	t
+8	33	car	KIA Picanto	White	ISB-1008	3	t
+9	34	bike	Honda CG 125	Black	ISB-1009	1	t
+10	35	car	Toyota Yaris	White	ISB-1010	4	t
 \.
 
 
@@ -2349,27 +2368,11 @@ ALTER TABLE ONLY public.users
 
 
 --
--- Name: vehicles vehicles_driver_id_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.vehicles
-    ADD CONSTRAINT vehicles_driver_id_key UNIQUE (driver_id);
-
-
---
 -- Name: vehicles vehicles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.vehicles
     ADD CONSTRAINT vehicles_pkey PRIMARY KEY (id);
-
-
---
--- Name: vehicles vehicles_plate_unique; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.vehicles
-    ADD CONSTRAINT vehicles_plate_unique UNIQUE (plate);
 
 
 --
@@ -2440,6 +2443,27 @@ CREATE INDEX rides_open ON public.rides USING btree (pickup_at) WHERE (status = 
 --
 
 CREATE UNIQUE INDEX rides_request_key ON public.rides USING btree (rider_id, request_key);
+
+
+--
+-- Name: vehicles_by_driver; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX vehicles_by_driver ON public.vehicles USING btree (driver_id);
+
+
+--
+-- Name: vehicles_one_current; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX vehicles_one_current ON public.vehicles USING btree (driver_id) WHERE is_current;
+
+
+--
+-- Name: vehicles_plate_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX vehicles_plate_unique ON public.vehicles USING btree (plate) WHERE is_current;
 
 
 --
@@ -2574,5 +2598,5 @@ ALTER TABLE ONLY public.vehicles
 -- PostgreSQL database dump complete
 --
 
-\unrestrict fTy7hdbmQqQojEgAhzBa4PPWtlcmW0akFEZEkCCnbeXeqVWAM1lT91nZrc5P4I7
+\unrestrict pri5jkgVO9BWS6Yatv52ORnn0n1rBaYdkdgZT4FDTlFLHoUcfZDgpBGiu0GZOMR
 

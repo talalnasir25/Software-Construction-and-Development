@@ -24,6 +24,12 @@ export async function query<Row extends object>(sql: string, values: unknown[] =
 export async function inTransaction<Result>(work: (db: pg.PoolClient) => Promise<Result>): Promise<Result> {
   const client = await pool.connect();
   let broken = false;
+  // Without this, a connection that is lost in the middle would stop the whole backend.
+  const onError = (error: Error) => {
+    broken = true;
+    console.error('Database connection lost:', error.message);
+  };
+  client.on('error', onError);
   try {
     await client.query('BEGIN');
     const result = await work(client);
@@ -33,6 +39,7 @@ export async function inTransaction<Result>(work: (db: pg.PoolClient) => Promise
     await client.query('ROLLBACK').catch(() => (broken = true));
     throw error;
   } finally {
+    client.off('error', onError);
     client.release(broken);
   }
 }

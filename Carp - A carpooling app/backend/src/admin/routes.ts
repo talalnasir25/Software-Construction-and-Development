@@ -8,7 +8,7 @@ import { query } from '../db.ts';
 import { rideStatuses, selectRide, type Ride } from '../rides/rides.ts';
 import { selectUser, type User } from '../users/users.ts';
 
-const limit = z.coerce.number().int().min(1).max(500).default(50);
+const limit = z.coerce.number().int().min(1).max(5000).default(50);
 const rideList = z.object({ status: z.enum(rideStatuses).optional(), limit });
 const userList = z.object({ role: z.enum(['rider', 'driver']).optional(), limit });
 

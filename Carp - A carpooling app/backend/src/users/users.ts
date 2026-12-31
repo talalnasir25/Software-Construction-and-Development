@@ -85,7 +85,7 @@ export const selectUser = `
          ) END AS vehicle
   FROM users u
   LEFT JOIN driver_profiles p ON p.user_id = u.id
-  LEFT JOIN vehicles v ON v.driver_id = u.id`;
+  LEFT JOIN vehicles v ON v.driver_id = u.id AND v.is_current`;
 
 export async function findUser(id: number, db?: Db): Promise<User | null> {
   const [user] = await query<User>(`${selectUser} WHERE u.id = $1 AND u.is_active`, [id], db);
@@ -139,20 +139,21 @@ export async function updateProfile(id: number, profile: z.infer<typeof profileI
 }
 
 export async function updateVehicle(driverId: number, vehicle: Vehicle): Promise<void> {
-  const [active] = await query("SELECT 1 FROM rides WHERE driver_id = $1 AND status IN ('accepted', 'started') LIMIT 1", [driverId]);
-  if (active) throw new AppError(409, 'VEHICLE_IN_USE', 'You can change your vehicle when your accepted rides are done.');
-  await saveVehicle(driverId, vehicle).catch((error) => {
+  await inTransaction(async (db) => {
+    // Locks this driver like acceptRide does, so no ride is accepted with the old vehicle at the same moment.
+    await query('SELECT 1 FROM driver_profiles WHERE user_id = $1 FOR UPDATE', [driverId], db);
+    const [active] = await query("SELECT 1 FROM rides WHERE driver_id = $1 AND status IN ('accepted', 'started') LIMIT 1", [driverId], db);
+    if (active) throw new AppError(409, 'VEHICLE_IN_USE', 'You can change your vehicle when your accepted rides are done.');
+    await saveVehicle(driverId, vehicle, db);
+  }).catch((error) => {
     throw plateTaken(error);
   });
 }
 
-async function saveVehicle(driverId: number, { type, model, color, plate, seats }: Vehicle, db?: Db): Promise<void> {
-  await query(
-    `INSERT INTO vehicles (driver_id, type, model, color, plate, seats) VALUES ($1, $2, $3, $4, $5, $6)
-     ON CONFLICT (driver_id) DO UPDATE SET type = $2, model = $3, color = $4, plate = $5, seats = $6`,
-    [driverId, type, model, color, plate, seats],
-    db,
-  );
+/** Adds a new row and keeps the old one, because old rides point to it. */
+async function saveVehicle(driverId: number, { type, model, color, plate, seats }: Vehicle, db: Db): Promise<void> {
+  await query('UPDATE vehicles SET is_current = false WHERE driver_id = $1 AND is_current', [driverId], db);
+  await query('INSERT INTO vehicles (driver_id, type, model, color, plate, seats) VALUES ($1, $2, $3, $4, $5, $6)', [driverId, type, model, color, plate, seats], db);
 }
 
 function plateTaken(error: unknown): unknown {

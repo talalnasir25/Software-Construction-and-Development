@@ -74,9 +74,7 @@ export async function createRide(
 
   try {
     const id = await inTransaction(async (db) => {
-      if (replaces !== undefined && (await cancelRideIn(db, riderId, replaces)).cancelFee > 0) {
-        throw new AppError(409, 'ALREADY_ACCEPTED', 'A driver has already accepted this ride. To change it, cancel it and book a new one.');
-      }
+      if (replaces !== undefined) await cancelRideIn(db, riderId, replaces, { onlyRequested: true });
       const [ride] = await query<{ id: number }>(
         `INSERT INTO rides (rider_id, pickup_id, dropoff_id, pickup_at, passengers, vehicle_type,
                             distance_km, estimated_fare, booked_by, request_key)

@@ -275,7 +275,7 @@ function timeProblem(check: Exclude<TimeCheck, { ok: true }>, time: string, km: 
 /** How many drivers could take this ride: online, right vehicle, enough seats, no other ride at that time. */
 async function countDrivers(vehicle: VehicleType, passengers: number, pickupAt: Date): Promise<number> {
   const [row] = await query<{ count: number }>(
-    `SELECT count(*) AS count FROM driver_profiles p JOIN vehicles v ON v.driver_id = p.user_id
+    `SELECT count(*) AS count FROM driver_profiles p JOIN vehicles v ON v.driver_id = p.user_id AND v.is_current
      WHERE p.is_online AND v.type = $1 AND v.seats >= $2 AND NOT EXISTS (
        SELECT 1 FROM rides r WHERE r.driver_id = p.user_id AND r.status IN ('accepted', 'started')
        AND r.pickup_at > $3::timestamptz - make_interval(mins => $4) AND r.pickup_at < $3::timestamptz + make_interval(mins => $4))`,

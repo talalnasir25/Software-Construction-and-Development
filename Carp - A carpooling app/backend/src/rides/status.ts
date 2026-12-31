@@ -35,7 +35,7 @@ export async function acceptRide(driver: User, rideId: number): Promise<Ride> {
     // Locks this driver, so one driver can't accept two rides at the same moment.
     const [profile] = await query<{ isOnline: boolean; vehicleId: number; type: string; seats: number }>(
       `SELECT p.is_online AS "isOnline", v.id AS "vehicleId", v.type, v.seats
-       FROM driver_profiles p JOIN vehicles v ON v.driver_id = p.user_id
+       FROM driver_profiles p JOIN vehicles v ON v.driver_id = p.user_id AND v.is_current
        WHERE p.user_id = $1 FOR UPDATE OF p`,
       [driver.id],
       db,
@@ -130,7 +130,7 @@ export const cancelFeeOf = (ride: Ride): number =>
 export const cancelRide = (rider: User, rideId: number): Promise<Ride> => inTransaction((db) => cancelRideIn(db, rider.id, rideId));
 
 /** The same as a part of something bigger, for example when a ride is replaced by a changed one. */
-export async function cancelRideIn(db: Db, riderId: number, rideId: number): Promise<Ride> {
+export async function cancelRideIn(db: Db, riderId: number, rideId: number, { onlyRequested = false } = {}): Promise<Ride> {
   const [mine] = await query('SELECT id FROM rides WHERE id = $1 AND rider_id = $2 FOR UPDATE', [rideId, riderId], db);
   if (!mine) throw notFound();
   const ride = (await findRide(rideId, db))!;
@@ -138,6 +138,9 @@ export async function cancelRideIn(db: Db, riderId: number, rideId: number): Pro
     throw new AppError(409, 'ALREADY_STARTED', "This ride has already started, so it can't be cancelled.");
   }
   if (ride.status !== 'requested' && ride.status !== 'accepted') throw wrongStatus(ride);
+  if (onlyRequested && ride.status === 'accepted') {
+    throw new AppError(409, 'ALREADY_ACCEPTED', 'A driver has already accepted this ride. To change it, cancel it and book a new one.');
+  }
   await query(
     `UPDATE rides SET status = 'cancelled', cancel_reason = 'rider', cancel_fee = $2, updated_at = now() WHERE id = $1`,
     [rideId, cancelFeeOf(ride)],

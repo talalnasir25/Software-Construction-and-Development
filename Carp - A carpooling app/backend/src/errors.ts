@@ -25,9 +25,11 @@ function toAppError(error: unknown): AppError {
   if (error instanceof z.ZodError) {
     return new AppError(400, 'INVALID_INPUT', error.issues[0]?.message ?? 'Something in this request is not valid.');
   }
-  const { type, code } = error as { type?: string; code?: string };
+  const { type, code, status = 0 } = error as { type?: string; code?: string; status?: number };
   if (type === 'entity.parse.failed') return new AppError(400, 'INVALID_INPUT', 'This request is not valid JSON.');
   if (type === 'entity.too.large') return new AppError(413, 'TOO_LARGE', 'This request is too large.');
+  if (status >= 400 && status < 500) return new AppError(status, 'INVALID_INPUT', 'This request is not valid.'); // from Express, for example a broken address
+  if (code === '22021' || code === '22P05') return new AppError(400, 'INVALID_INPUT', 'This text has a sign that cannot be saved.'); // the zero character
 
   console.error(new Date().toISOString(), error);
   if (code === 'ECONNREFUSED' || code === '57P01' || code === '57P03') {

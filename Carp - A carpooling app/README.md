@@ -29,7 +29,7 @@ You can close the window afterwards, everything keeps running. Starting twice do
 
 ## Put the app on your phone
 
-Any phone with Android 7 or newer works.
+Any phone with Android 7 or newer works. **Do this some days before a demo, not on the same day:** from 2027 on, Google makes phones refuse apps from developers that are not registered. If that happens, use a [USB cable](#with-a-usb-cable).
 
 1. Copy `D:\SCD-Mobile-App\APK\Carp.apk` to the phone, for example with a USB cable, and tap it there.
 2. Android asks for permission to install from this source. Allow it. If Play Protect warns you, choose **Install anyway**. It warns because the app is not from the Play Store.
@@ -48,6 +48,23 @@ No camera at hand? Type the address from the window into the app. It is under th
 - The address changes at every start, so scan the new code each time.
 - While it is on, everyone who knows the address can open Carp. `stop.cmd` switches it off.
 - It uses a free service from Cloudflare that did not work in the night of 31 December 2026. [docs/BLOCKED.md](docs/BLOCKED.md) says what to do if that happens again.
+
+### With a USB cable
+
+Use this if the phone refuses the APK, or if there is no Wi-Fi.
+
+1. On the phone, open **Settings > About phone** and tap **Build number** seven times. Then switch on **USB debugging** in the new menu **Developer options**. Some phones, such as Xiaomi, also have a switch **Install via USB** there. The names differ a little from phone to phone.
+2. Connect the phone to the PC and tap **Allow** on the phone.
+3. Right-click in this folder, choose **Open in Terminal**, and install the app:
+   ```powershell
+   ..\..\tools\android-sdk\platform-tools\adb.exe install -r ..\..\APK\Carp.apk
+   ```
+4. Only without Wi-Fi: run this too, and enter `http://localhost:3000` as the server address in the app. Repeat it each time you connect the cable.
+   ```powershell
+   ..\..\tools\android-sdk\platform-tools\adb.exe reverse tcp:3000 tcp:3000
+   ```
+
+Google allows this way without registration and without waiting. The other way is a setting on the phone that takes 24 hours: see [Google's answers](https://developer.android.com/developer-verification/guides/faq).
 
 ## Demo logins
 
@@ -85,6 +102,7 @@ A tour that shows everything:
 | "Can't reach the server" | Is the PC on, and did you run `start.cmd`? Is the phone on the same Wi-Fi, not on mobile data? If so, the address may have changed: scan the code again |
 | The phone is on the same Wi-Fi and still can't connect | Windows may treat the Wi-Fi as public. Open Settings > Network & internet, choose your network, and set it to **Private network**. On a new PC the firewall rule is missing too, see [below](#set-it-up-on-another-pc) |
 | "App not installed", or a conflict with an existing package | An older Carp with another signature is on the phone. Uninstall it, then install again |
+| The phone refuses the APK because the developer is not verified | Install it with a [USB cable](#with-a-usb-cable) |
 | "Chat booking isn't available right now" | Wait 2 minutes after the start. If it stays, close games and heavy programs, then run `stop.cmd` and `start.cmd`. The form always works |
 | The driver sees no requests | Is the switch at the top on? A driver only sees rides that fit the vehicle, and none within an hour of a ride that is already accepted. After a few days, load fresh demo data |
 | "Another program is already using port 3000" | Close that program, or change `PORT` in `backend\.env` |
@@ -106,6 +124,8 @@ After a change in the first four rows, run `stop.cmd` and `start.cmd`.
 | Passwords, port, AI model, AI off (`AI_PROVIDER=off`) | `backend\.env` |
 | What the AI is told | `backend\src\ai\instructions.md` |
 | Colours, light and dark | `carp_app\lib\theme\app_theme.dart`, then build a new APK |
+
+**To add a place,** copy a line in `locations.json` and change it. A right-click in Google Maps shows the two numbers for the position. Every name and nickname may be there only once. Run `npm test` in `backend` afterwards, because it checks the whole list. **To remove a place,** delete its line. It then disappears from the app, unless a ride goes there.
 
 `backend\.env` holds passwords and is not in Git. Never send it to anyone or paste it into a chat.
 
@@ -135,8 +155,8 @@ To look at the real data, for example at the newest rides:
 | Command | What it does |
 |---|---|
 | `scripts\build-apk.cmd` | Builds the app and saves it as `D:\SCD-Mobile-App\APK\Carp.apk`. Takes 1 to 5 minutes. Run `stop.cmd` first, because it needs a lot of memory |
-| `npm test` in `backend` | 113 tests of the backend, in about 25 seconds. They use their own database. Carp must be running |
-| `npm run test:ai` in `backend` | Sends 149 chats to the real AI and saves the result in `docs\ai-test`. Takes about 10 minutes |
+| `npm test` in `backend` | 128 tests of the backend. They use their own database. Carp must be running. Close games first, because they can make a test run out of time |
+| `npm run test:ai` in `backend` | Sends 173 chats to the real AI and saves the result in `docs\ai-test`. Takes about 10 minutes |
 
 **Keep a copy of `tools\signing` and `carp_app\android\key.properties`.** They sign the APK. Without them, a new version can't be installed over the old one.
 
@@ -180,4 +200,4 @@ An APK that is built on another PC gets another signature, unless you copy the s
 - The app was tested on Android only. The `ios` and `web` folders are Flutter's defaults.
 - The old carpool version is saved in Git under the tag `carpool-demo`.
 
-Place positions © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Icons: Material Icons, Apache License 2.0.
+Place positions © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Some sub-sectors are missing on that map, so their positions are calculated from the sectors around them. Icons: Material Icons, Apache License 2.0.

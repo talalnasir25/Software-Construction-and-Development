@@ -139,7 +139,7 @@ D:\SCD-Mobile-App\
 | `users` | id, full_name, email (unique), phone, password_hash, role (rider, driver, admin), is_active, created_at |
 | `sessions` | id, user_id, token_hash, created_at, expires_at |
 | `driver_profiles` | user_id, is_online |
-| `vehicles` | id, driver_id (unique), type (car, bike), model, color, plate (unique), seats |
+| `vehicles` | id, driver_id, type (car, bike), model, color, plate, seats, is_current. A driver has one current vehicle. Older ones stay for the ride history |
 | `locations` | id, name, area, city, latitude, longitude |
 | `location_aliases` | location_id, alias, for example "g11", "cui" or "faisal masjid" |
 | `rides` | id, rider_id, driver_id, vehicle_id, pickup_id, dropoff_id, pickup_at, passengers, vehicle_type, distance_km, estimated_fare, final_fare, commission, cancel_fee, status, booked_by (form, ai), request_key, cancel_reason, created_at, updated_at |

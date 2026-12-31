@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { call, newDriver, newRider, query, signUp, useBackend } from './helpers.ts';
 
+const { inTransaction } = await import('../src/db.ts');
+const { createRide } = await import('../src/rides/booking.ts');
 const { cancelExpiredRides } = await import('../src/rides/status.ts');
 const { fareFor, percentOf, roadKm } = await import('../src/fares/fares.ts');
 const { listedPlaces, loadPlaces } = await import('../src/locations/load-places.ts');
@@ -274,4 +276,47 @@ test('a driver can not swap the vehicle during an accepted ride', async () => {
   assert.equal((await call('PUT', '/me/vehicle', vehicle, person.token)).body.error.code, 'VEHICLE_IN_USE');
   await step(ride, 'cancel', rider);
   assert.equal((await call('PUT', '/me/vehicle', vehicle, person.token)).status, 200);
+});
+
+test('an old ride keeps the vehicle it was driven with', async () => {
+  const person = await onlineDriver();
+  const ride = await book();
+  for (const name of ['accept', 'start', 'complete']) assert.equal((await step(ride, name, person)).status, 200, name);
+  const vehicleOf = async () => (await call('GET', `/rides/${ride.id}`, undefined, rider.token)).body.ride.driver.vehicle;
+  const old = await vehicleOf();
+  const bike = { type: 'bike', model: 'Honda CD 70', color: 'Red', plate: 'NEW-7', seats: 1 };
+  assert.equal((await call('PUT', '/me/vehicle', bike, person.token)).status, 200);
+  assert.deepEqual(await vehicleOf(), old);
+  assert.deepEqual((await call('GET', '/me', undefined, person.token)).body.user.vehicle, bike);
+  // a new ride needs the new vehicle, and someone else may register the old plate
+  assert.equal((await step(await book(), 'accept', person)).body.error.code, 'VEHICLE_DOES_NOT_FIT');
+  assert.equal((await step(await book({ vehicleType: 'bike' }), 'accept', person)).status, 200);
+  await signUp(newDriver({ vehicle: { type: 'car', model: 'Suzuki Alto', color: 'White', plate: old.plate, seats: 4 } }));
+});
+
+test('a changed ride never replaces one that a driver has just accepted', async () => {
+  const person = await onlineDriver();
+  const ride = await book();
+  await step(ride, 'accept', person);
+  const wish = trip();
+  const change = createRide(rider.id, { ...wish, pickupAt: new Date(wish.pickupAt), vehicleType: 'car' }, 'ai', { replaces: ride.id });
+  await assert.rejects(change, { code: 'ALREADY_ACCEPTED' });
+  assert.equal((await call('GET', `/rides/${ride.id}`, undefined, rider.token)).body.ride.status, 'accepted');
+});
+
+test('a lost database connection does not stop the backend', async () => {
+  const work = inTransaction(async (db) => {
+    const [row] = (await db.query('SELECT pg_backend_pid() AS pid')).rows;
+    await query('SELECT pg_terminate_backend($1)', [row.pid]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await db.query('SELECT 1');
+  });
+  await assert.rejects(work);
+  assert.equal((await call('GET', '/health')).status, 200);
+});
+
+test('broken requests are the fault of the request, not of the server', async () => {
+  assert.equal((await call('GET', '/rides/%E0%A4%A', undefined, rider.token)).status, 400);
+  const answer = await call('PATCH', '/me', { name: 'Sara\u0000Malik', phone: '0300-1234567' }, rider.token);
+  assert.deepEqual([answer.status, answer.body.error.code], [400, 'INVALID_INPUT']);
 });
