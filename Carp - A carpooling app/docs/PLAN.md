@@ -318,7 +318,7 @@ The tunnel gets a new address every time it starts. So on demo day, start it onc
 
 ## 9. Build steps
 
-After each step I run it, fix errors, update `docs/PROGRESS.md` and make a local commit. Nothing is pushed to GitHub. If a step needs your approval, it goes into `docs/BLOCKED.md` and I continue with the rest. After three failed fixes I take a simpler way.
+After each step I run it, fix errors, update `docs/PROGRESS.md` and make a local commit. Since 31 December 2026, each commit is also pushed to GitHub, on the branch `ride-booking`. If a step needs your approval, it goes into `docs/BLOCKED.md` and I continue with the rest. After three failed fixes I take a simpler way.
 
 My estimate for all steps is 3 to 5 hours of my time. About 9 GB of downloads run in the background meanwhile, or 19 GB if I need both fallback AI models.
 

@@ -17,8 +17,13 @@ Notes for Claude Code. [README.md](README.md) explains how to use everything, [d
 ## Ask the owner first
 
 - Anything that needs admin rights, changes PATH or the firewall, costs money, or needs an account or a key.
-- Pushing to GitHub. Commits stay on this PC, on the branch `ride-booking`.
+- Changing the branch `main` on GitHub, a force push, or changing who can see the repository.
 - Any other way to reach this PC from the internet than the Cloudflare quick tunnel.
+
+## GitHub
+
+- After each commit, push the branch `ride-booking` to `origin`. The owner asked for this on 31 December 2026.
+- The repository is public, so check every commit for passwords and keys before the push.
 
 ## Never
 
