@@ -15,6 +15,7 @@ import { languageOf, phrases, type Language } from './phrases.ts';
 import { aiProvider, type AiMessage, type ToolCall, type ToolSpec } from './provider.ts';
 import { clockIn, saysMoreThanTime, saysTime, saysWhen } from './time-check.ts';
 import { calendarFor, callsFrom, forms, runTool, toolSpecs, type Reply, type ToolContext, type ToolOutcome } from './tools.ts';
+import { goesTo } from './which-ride.ts';
 import { asksAboutRides, asksForPrice, asksForWayBack, asksNeedlessly, asksToCancel, asksToSwap, asksWhichRide, givesUp, isAsking, isThanks, soundsLikeChange } from './words.ts';
 
 const instructions = readFileSync(join(import.meta.dirname, 'instructions.md'), 'utf8');
@@ -89,7 +90,7 @@ export async function answerRider(turn: Turn): Promise<Reply> {
     const fillIn = async (form: ToolSpec) => callsFrom((await provider.ask({ ...request, form })).toolCalls.filter((call) => call.name === form.name));
     const asks = isAsking(text);
     if (facts.wantsToCancel && (claim === 'cancelled' || !asks || asksWhichRide(text))) return [{ name: 'cancel_booking', input: {} }];
-    if (facts.asksAboutRides && !usedTools.length) return [{ name: 'list_my_bookings', input: {} }];
+    if (facts.asksAboutRides && !facts.namesOtherPlace && !usedTools.length) return [{ name: 'list_my_bookings', input: {} }];
 
     const hasOnlyLooked = !choices.length && !mistakes && !usedTools.some((tool) => tool.includes('booking'));
     if (hasOnlyLooked) {
@@ -193,12 +194,13 @@ function answeredCall({ lines, now }: Turn, { words }: ToolContext): ToolCall | 
 }
 
 /** What the backend sees in the rider's words by itself. */
-async function factsIn({ words, language, lastRideId }: ToolContext) {
+async function factsIn({ rider, words, language, lastRideId }: ToolContext) {
   const text = words.join(' ');
   const newest = words.at(-1) ?? '';
-  const placesInText = async (message: string) => placesIn(message, await allPlaces()).length;
-  const places = await placesInText(text);
-  const hasPlaces = places >= 2;
+  const places = await allPlaces();
+  const upcoming = await ridesOf(rider, 'upcoming');
+  const placesSaid = placesIn(text, places).length;
+  const hasPlaces = placesSaid >= 2;
   const lastRide = lastRideId === null ? null : await findRide(lastRideId);
   const hasOpenRide = lastRide?.status === 'requested' || lastRide?.status === 'accepted';
 
@@ -216,10 +218,12 @@ async function factsIn({ words, language, lastRideId }: ToolContext) {
     hasOpenRide, // the last ride in this chat can still be changed or cancelled
     /** Pickup, drop-off and time are there, and the rider doesn't just ask what it costs. */
     isComplete: (hasPlaces || (lastRide !== null && asksForWayBack(text))) && saysTime(words) && !wantsPrice,
-    hasDetails: (places > 0 || saysTime(words)) && !wantsPrice,
+    hasDetails: (placesSaid > 0 || saysTime(words)) && !wantsPrice,
     soundsLikeChange: soundsLikeChange(newest) || asksToSwap(newest) || saysWhen(newest),
     wantsToCancel: asksToCancel(newest) || (hasOpenRide && givesUp(newest)),
-    asksAboutRides: asksAboutRides(newest) && !(await placesInText(newest)),
+    asksAboutRides: asksAboutRides(newest),
+    /** "The airport ride" is about a booked one. "Is any driver free in F-8?" is not, if no ride goes there. */
+    namesOtherPlace: placesIn(newest, places).some((name) => !upcoming.some((ride) => goesTo(ride, name, places))),
   };
 }
 

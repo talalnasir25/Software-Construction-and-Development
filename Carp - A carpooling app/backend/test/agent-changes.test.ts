@@ -107,6 +107,14 @@ test('"show my rides" is answered from the database', async () => {
   useProvider(fake(says('Your driver is Imran, he comes in 5 minutes.')));
   for (const question of ['who is my driver?', 'what is the status of my ride']) assert.match((await chat.say(question)).text, /, no driver yet$/, question);
   assert.match((await chat.say('mera driver kahan hai')).text, /, abhi driver nahi mila$/);
+  // an AI that looks and still only asks something, and one that doesn't even look
+  for (const steps of [[uses('list_my_bookings'), says('Aap ka driver kaun hai?')], [says('Ride mein driver ka naam nahi hota.')]]) {
+    useProvider(fake(...steps));
+    assert.match((await chat.say('comsats wali ride ka driver kaun hai?')).text, /, abhi driver nahi mila$/);
+  }
+  // but this is not about a booked ride
+  useProvider(fake(says('Drivers are free. When do you want to go?')));
+  assert.equal((await chat.say('is any driver free in F-8?')).text, 'Drivers are free. When do you want to go?');
 });
 
 test('a return ride works without saying the places again', async () => {

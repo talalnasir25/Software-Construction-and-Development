@@ -258,11 +258,25 @@ class _MessageLine extends StatelessWidget {
       if (onChoice != null && message.choices.isNotEmpty) ...[
         const SizedBox(height: Gap.s),
         Wrap(spacing: Gap.s, children: [
-          for (final choice in message.choices) ActionChip(label: Text(choice), onPressed: () => onChoice!(choice)),
+          for (final choice in message.choices) _QuickAnswer(choice, onTap: onChoice),
         ]),
       ],
     ]);
   }
+}
+
+/// A button that sends its own text. A long text, like a whole ride, takes several lines.
+class _QuickAnswer extends StatelessWidget {
+  const _QuickAnswer(this.text, {required this.onTap});
+
+  final String text;
+  final void Function(String text)? onTap;
+
+  @override
+  Widget build(BuildContext context) => ActionChip(
+        label: Text(text, softWrap: true, maxLines: 8),
+        onPressed: onTap == null ? null : () => onTap!(text),
+      );
 }
 
 class _Working extends StatelessWidget {
@@ -329,8 +343,7 @@ class _Welcome extends StatelessWidget {
             title: 'Where do you want to go?',
             message: 'Write it in English or Roman Urdu. I ask if something is missing, then I book the ride.',
             action: Column(children: [
-              for (final example in _examples)
-                ActionChip(label: Text(example), onPressed: onExample == null ? null : () => onExample!(example)),
+              for (final example in _examples) _QuickAnswer(example, onTap: onExample),
             ]),
           ),
         ),

@@ -134,7 +134,7 @@ To look at the real data, for example at the newest rides:
 
 | Command | What it does |
 |---|---|
-| `scripts\build-apk.cmd` | Builds the app and saves it as `D:\SCD-Mobile-App\APK\Carp.apk`. Takes 2 to 5 minutes. Run `stop.cmd` first, because it needs a lot of memory |
+| `scripts\build-apk.cmd` | Builds the app and saves it as `D:\SCD-Mobile-App\APK\Carp.apk`. Takes 1 to 5 minutes. Run `stop.cmd` first, because it needs a lot of memory |
 | `npm test` in `backend` | 113 tests of the backend, in about 25 seconds. They use their own database. Carp must be running |
 | `npm run test:ai` in `backend` | Sends 149 chats to the real AI and saves the result in `docs\ai-test`. Takes about 10 minutes |
 

@@ -44,7 +44,8 @@ const descriptionsIn = (message: string): string[] =>
     .map((before) => before.split(start).at(-1)!)
     .filter((description) => !/^\s*an? /i.test(description)); // "make it a 9 am ride" is about the new time
 
-const goesTo = (ride: Ride, name: string, places: SearchablePlace[]): boolean =>
+/** Does the ride start or end at this place? The name can be an alias or a part of it, like "airport". */
+export const goesTo = (ride: Ride, name: string, places: SearchablePlace[]): boolean =>
   places.some((place) => (place.id === ride.pickup.id || place.id === ride.dropoff.id) && [place.name, ...place.aliases].some((text) => hasName(text, name)));
 
 /** The rides that fit all places and times in a text. Null if it says nothing about any ride. */

@@ -3,7 +3,7 @@ description: "Carp, a ride booking app for Islamabad."
 publish_to: 'none' # never upload this to pub.dev
 
 # version+build number. Raise both for a new release.
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: ^3.13.7
