@@ -61,6 +61,7 @@ export function normalize(text: string): string {
     .replace(/\bph\b/g, 'phase')
     .replace(/\bdefen[cs]e\b/g, 'dha')
     .replace(/\b(?:ghouri|ghori|gauri)\b/g, 'ghauri')
+    .replace(/\bgulr(?:ez|aze|eiz|iaz)\b/g, 'gulraiz')
     .replace(/\bdhok\b/g, 'dhoke')
     .replace(numberedWords, (_match, word: string, number: string) => `${word} ${numberWords.findIndex((words) => words.includes(number)) + 1}`)
     .replace(/_/g, '-')
@@ -82,6 +83,17 @@ export const namesOf = (place: SearchablePlace): string[] => [place.name, ...pla
 export const isSector = (word: string): boolean => /^[b-i]-\d{1,2}$/.test(word); // g-11
 export const isSubSector = (word: string): boolean => /^[b-i]-\d{1,2}\/\d{1,2}$/.test(word); // g-11/4
 export const hasNumber = (word: string): boolean => /\d/.test(word);
+
+/** "askari" for Askari 14, "bahria town" for its phases, and "g-11" for G-11 Markaz and G-11/2. */
+function familyName(place: Place): string {
+  const name = knownName(place.name);
+  const [first = ''] = name.split(/[ /]/);
+  return isSector(first) ? first : name.replace(/(?: (?:phase|scheme|sector))? \d{1,2}[a-c]?$/, '');
+}
+
+/** The places that differ only in their number. */
+export const familyOf = (place: Place, places: SearchablePlace[]): SearchablePlace[] =>
+  places.filter((other) => familyName(other) === familyName(place));
 
 // ------------------------------------------------------------ Special words
 
@@ -244,17 +256,33 @@ export function identifyPlace(text: string, places: SearchablePlace[]): PlaceAns
   const whole = normalize(text);
   const exact = places.filter((place) => namesOf(place).includes(whole));
   if (exact.length === 1) return { status: 'found', place: plain(exact[0]!) };
+  const parts = partsOfSociety(whole, places);
+  if (parts.length === 1) return { status: 'found', place: parts[0]! };
+  if (parts.length) return { status: 'several', places: parts, areAll: true };
 
   const matches = searchPlaces(text, places, places.length);
   const [best, second] = matches;
   if (!best || best.score < 70) return { status: 'not_found', closest: closestTo(text, matches, places) };
   const isClear = !second || best.score - second.score >= 10 || (best.score >= 98 && second.score < 98);
-  if (isClear) return { status: 'found', place: best.place };
-
   const possible = matches.filter((match) => best.score - match.score < 10).map((match) => match.place);
+  const family = familyName(best.place);
+  const isWhole = !hasNumber(whole) && knownName(best.place.name) === family && possible.every((place) => familyName(place) === family);
+  if (isClear || isWhole) return { status: 'found', place: best.place }; // "ghuari town" is the whole society, and not one of its phases
+
   const isGeneral = whole.split(' ').every((word) => generalWords.has(word) || fillers.has(word)); // "hospital"
   const areAll = possible.length <= (isGeneral ? mostExamples : mostPlaces);
   return { status: 'several', places: areAll ? possible.sort(byName) : possible.slice(0, mostExamples), areAll };
+}
+
+/** "gulraiz colony phase 3" or "gulaiz 3": first the society, with a nickname or a typo, then its part with that number. */
+function partsOfSociety(text: string, places: SearchablePlace[]): Place[] {
+  const [, name, number] = /^(\D+?)(?: (?:phase|scheme|sector))? (\d{1,2}[a-c]?)$/.exec(text) ?? [];
+  const society = name && identifyPlace(name, places);
+  if (!society || society.status !== 'found') return [];
+  const family = familyOf(society.place, places);
+  const fitting = [new RegExp(`\\b${number}$`), new RegExp(`\\b${number}[a-c]$`)] // "phase 4" can also be 4A or 4B
+    .map((end) => family.filter((place) => end.test(knownName(place.name))));
+  return (fitting.find((some) => some.length) ?? []).map(plain);
 }
 
 /** What to suggest for an unknown place. */

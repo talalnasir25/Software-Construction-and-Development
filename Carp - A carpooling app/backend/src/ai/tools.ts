@@ -11,13 +11,13 @@ import { query } from '../db.ts';
 import { AppError } from '../errors.ts';
 import { faresFor } from '../fares/fares.ts';
 import { allPlaces } from '../locations/places.ts';
-import { fillers, hasNumber, identifyPlace, namesOf, normalize, type Place, type PlaceAnswer, type SearchablePlace } from '../locations/search.ts';
+import { familyOf, fillers, hasNumber, identifyPlace, namesOf, normalize, type Place, type PlaceAnswer, type SearchablePlace } from '../locations/search.ts';
 import { createRide, planTrip } from '../rides/booking.ts';
 import { findRide, ridesOf, type Ride } from '../rides/rides.ts';
 import { cancelFeeOf, cancelRide } from '../rides/status.ts';
 import type { User } from '../users/users.ts';
 import { cancelButton, clockText, phrases, rideText, routeText, type Language } from './phrases.ts';
-import { familyOf, isMentioned, placesIn, takePlaces } from './places-said.ts';
+import { isMentioned, placesIn, takePlaces } from './places-said.ts';
 import type { ToolCall, ToolSpec } from './provider.ts';
 import { checkTime, fromIslamabadClock, islamabadClock, saysWhen, type TimeCheck } from './time-check.ts';
 import { rideMeant, withoutDescription } from './which-ride.ts';
@@ -109,12 +109,17 @@ async function whichPlace(text: string, which: 'pickup' | 'dropoff', context: To
 
   if (answer.status === 'found') {
     const { place } = answer;
-    const names = placesIn(context.words.join(' '), places);
+    const words = context.words.join(' ');
+    const names = placesIn(words, places);
     if (names.includes(place.name)) return place;
     // The AI may change a name: "G-11" for G-11/2, or "airport" for Airport Housing Society. The rider's words count.
     const isInName = (one: SearchablePlace) => namesOf(one).some((name) => ` ${name} `.includes(` ${normalize(text)} `));
     const related = new Set([...familyOf(place, places), ...places.filter(isInName)].filter((one) => names.includes(one.name)));
-    if (related.size === 1) return [...related][0]!;
+    if (related.size === 1) {
+      const [named] = [...related] as [SearchablePlace];
+      const isPart = normalize(place.name).startsWith(`${normalize(named.name)} `); // "gulaiz 3" is Gulraiz Phase 3, not all of Gulraiz
+      return isPart && isMentioned(place, words, places) ? place : named;
+    }
     if (isMentioned(place, context.chat, places)) return place;
   } else {
     const said = theOneSaid(answer.places, context, places);

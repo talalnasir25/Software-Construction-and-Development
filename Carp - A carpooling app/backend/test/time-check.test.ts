@@ -109,6 +109,7 @@ test('the numbers in the names of our places are no times', () => {
   }
   assert.equal(check('kal askari 10 se subah 8 baje', tomorrow, '08:00'), 'ok');
   assert.equal(check('askari 10 subah 8 baje kal', tomorrow, '08:00'), 'ok');
+  assert.equal(check('kal airport housing society 3 se pwd', tomorrow, '15:00'), 'NO_TIME');
   assert.equal(check('dha 5 pm tomorrow', tomorrow, '17:00'), 'ok');
   assert.equal(check('tomorrow from g11-4 baje', tomorrow, '16:00'), 'AM_OR_PM');
 });

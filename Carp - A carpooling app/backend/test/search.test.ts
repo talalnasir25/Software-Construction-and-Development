@@ -53,8 +53,20 @@ test('phases and other numbers are never mixed up', () => {
     'chaklala scheme III': 'found: Chaklala Scheme 3',
     'ghouri town phase 5': 'found: Ghauri Town Phase 5',
     'ghouri town phase 4': 'several: Ghauri Town Phase 4A | Ghauri Town Phase 4B | Ghauri Town Phase 4C',
+    // the number counts, also after a nickname or a typo of the society
+    'ghauri 5': 'found: Ghauri Town Phase 5',
+    'ghuari 4': 'several: Ghauri Town Phase 4A | Ghauri Town Phase 4B | Ghauri Town Phase 4C',
+    'gulrez phase 3': 'found: Gulraiz Phase 3',
+    'gulaiz 5': 'found: Gulraiz Phase 5',
+    'gulraiz colony phase 6': 'found: Gulraiz Phase 6',
+    'airport housing scheme sector 2': 'found: Airport Housing Society Sector 2',
+    'airport society 3': 'found: Airport Housing Society Sector 3',
+    // without a number it is the whole society
+    'ghuari town': 'found: Ghauri Town',
+    gulaiz: 'found: Gulraiz',
   };
   for (const [text, answer] of Object.entries(cases)) assert.equal(look(text), answer, text);
+  assert.match(look('gulraiz phase 9'), /^not_found: /);
 });
 
 test('the list in the app is in a useful order', () => {
@@ -143,6 +155,10 @@ test('finds the places that a message names, in the right order', () => {
     'askari 10 se I-8/3 jana hai, 3 log': 'Askari 10, I-8/3',
     'from askari 15 to dha 5 pm': 'askari 15, dha',
     'mangal ko airport housing society se pwd': 'Airport Housing Society, PWD Housing Society',
+    'gulrez phase 3 se airport society sector 2 jana hai': 'Gulraiz Phase 3, Airport Housing Society Sector 2',
+    'from gulaiz 5 to dha phase 2 sector 3': 'Gulraiz Phase 5, DHA Phase 2',
+    'gulraiz 5 pm, ghauri 4 jana hai': 'Gulraiz, ghauri 4',
+    'faisal mosque 5 baje, ghauri town 2 log': 'Faisal Mosque, Ghauri Town',
   };
   for (const [text, names] of Object.entries(cases)) assert.equal(placesIn(text, places).join(', '), names, text);
 });

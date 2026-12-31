@@ -1,8 +1,8 @@
 // Which places do the rider's own words name? The AI may only use those, so it can't make up a pickup.
 
 import {
-  alike, fillers, generalWords, hasNumber, identifyPlace, isSector, isSubSector, namesOf, normalize, searchPlaces, similarity,
-  type Place, type SearchablePlace,
+  alike, familyOf, fillers, generalWords, hasNumber, identifyPlace, isSector, isSubSector, namesOf, normalize, searchPlaces, similarity,
+  type Place, type PlaceAnswer, type SearchablePlace,
 } from '../locations/search.ts';
 import { countsSomething } from './time-check.ts';
 
@@ -23,6 +23,17 @@ const partsOf = (place: SearchablePlace): string[][] =>
     if (!parts) knownParts.set(name, (parts = name.match(/[a-z]+ \d{1,2}[a-c]?(?!\S)|\S+/g) ?? []));
     return parts;
   });
+
+const knownCounts = new WeakMap<SearchablePlace[], Map<string, number>>();
+/** How many places have this part in their names: "town" is in many, "centaurus" only in one. */
+function countParts(places: SearchablePlace[]): Map<string, number> {
+  let counts = knownCounts.get(places);
+  if (!counts) {
+    knownCounts.set(places, (counts = new Map()));
+    for (const place of places) for (const part of new Set(partsOf(place).flat())) counts.set(part, (counts.get(part) ?? 0) + 1);
+  }
+  return counts;
+}
 
 /** Stricter than the search: short words must be right, only longer ones may have a typo. */
 function isSaid(said: string[], part: string, isRight: (word: string) => boolean): boolean {
@@ -45,16 +56,17 @@ export function isMentioned(place: Place, words: string, places: SearchablePlace
   const joined = single.slice(1).map((word, index) => single[index] + word); // "com sats" is "comsats"
 
   const names = partsOf(places.find((other) => other.id === place.id)!);
-  const others = new Set(places.filter((other) => other.id !== place.id).flatMap(partsOf).flat());
+  const [own, counts] = [new Set(names.flat()), countParts(places)];
+  const isInOthers = (part: string) => (counts.get(part) ?? 0) > (own.has(part) ? 1 : 0);
   const isNoName = (word: string) => fillers.has(word) || generalWords.has(word);
-  const isRight = (word: string) => isNoName(word) || others.has(word); // so it is no typo: "sadiqabad" is not Faizabad
+  const isRight = (word: string) => isNoName(word) || isInOthers(word); // so it is no typo: "sadiqabad" is not Faizabad
   if (names.some((name) => name.every((part) => isSaid(said, part, isRight)))) return true;
 
   // A short name in one word, like "bluearea"
   const written = [...single, ...joined].filter((word) => word.length >= 7 && !hasNumber(word) && !isRight(word));
   const short = names.filter((name) => name.length === 2).map((name) => name.join('')).filter((name) => !hasNumber(name));
   if (short.some((name) => written.some((word) => similarity(word, name) >= 0.8))) return true;
-  return names.flat().some((part) => part.length > 2 && !others.has(part) && !isNoName(part) && (isSaid(said, part, isRight) || joined.includes(part)));
+  return names.flat().some((part) => part.length > 2 && !isInOthers(part) && !isNoName(part) && (isSaid(said, part, isRight) || joined.includes(part)));
 }
 
 /**
@@ -62,6 +74,8 @@ export function isMentioned(place: Place, words: string, places: SearchablePlace
  * miss a bad typo, and every booking is checked with identifyPlace and isMentioned anyway.
  */
 export const placesIn = (text: string, places: SearchablePlace[]): string[] => takePlaces(text, places).found;
+
+const placesOf = (answer: PlaceAnswer): Place[] => (answer.status === 'found' ? [answer.place] : answer.status === 'several' ? answer.places : []);
 
 /** The same, together with all the words that belong to no place. */
 export function takePlaces(text: string, places: SearchablePlace[]): { found: string[]; rest: string } {
@@ -75,6 +89,11 @@ export function takePlaces(text: string, places: SearchablePlace[]): { found: st
   const isLikeAnyWord = (word: string) => nameWords.some((other) => alike(word, other) >= 0.7);
   /** Not the 5 of "dha 5 pm", that is a time. */
   const isPartOfName = (index: number) => !isNumber(words[index]!) || !countsSomething(words.slice(index + 1).join(' '));
+  /** How many words here are the phase of a society: two for "phase 3", one for the 4 of "ghauri 4". */
+  const phaseAt = (index: number): number => {
+    const size = isNumber(words[index] ?? '') ? 1 : /^(?:phase|scheme|sector) \d{1,2}[a-c]?$/.test(wordsFrom(index, 2)) ? 2 : 0;
+    return size && isPartOfName(index + size - 1) ? size : 0;
+  };
 
   const found: string[] = [];
   const rest: string[] = [];
@@ -88,14 +107,25 @@ export function takePlaces(text: string, places: SearchablePlace[]): { found: st
         continue;
       }
       length = 1;
-      while (generalWords.has(words[start + length] ?? '') && isLikeAName(wordsFrom(start, length + 1))) length += 1; // "bahria town"
+      while (!phaseAt(start + length) && generalWords.has(words[start + length] ?? '') && isLikeAName(wordsFrom(start, length + 1))) length += 1; // "bahria town"
       // Also a number that we don't have: "askari 15"
       const [base, size] = [`${wordsFrom(start, length)} `, length];
       const hasNumbers = [...names].some((name) => name.startsWith(base) && isNumber(name.split(' ')[size] ?? ''));
       if (hasNumbers && isNumber(words[start + size] ?? '') && isPartOfName(start + size)) length += 1;
     }
-    const said = wordsFrom(start, length);
-    const answer = identifyPlace(said, places);
+    let said = wordsFrom(start, length);
+    let answer = identifyPlace(said, places);
+    const size = hasNumber(said) ? 0 : phaseAt(start + length);
+    if (size) {
+      // "gulraiz colony phase 3" means the phase, and not the whole society
+      const [phase, society] = [identifyPlace(wordsFrom(start, length + size), places), placesOf(answer)];
+      const family = society.length === 1 ? familyOf(society[0]!, places) : society;
+      const isPhase = (place: Place) => hasNumber(place.name) && family.some((one) => one.id === place.id);
+      if (placesOf(phase).length && placesOf(phase).every(isPhase)) {
+        length += size;
+        [said, answer] = [wordsFrom(start, length), phase];
+      }
+    }
     found.push(answer.status === 'found' ? answer.place.name : said);
     start += length - 1;
   }
@@ -108,14 +138,3 @@ export function hasName(text: string, name: string): boolean {
   const [first = ''] = wanted.split(' ');
   return all.includes(` ${wanted} `) || (isSector(first) && all.includes(` ${first}/`));
 }
-
-/** "askari" for Askari 14, "bahria town" for its phases, and "g-11" for G-11 Markaz and G-11/2. */
-function familyName(place: Place): string {
-  const name = normalize(place.name);
-  const [first = ''] = name.split(/[ /]/);
-  return isSector(first) ? first : name.replace(/(?: (?:phase|scheme|sector))? \d{1,2}[a-c]?$/, '');
-}
-
-/** The places that differ only in their number. */
-export const familyOf = (place: Place, places: SearchablePlace[]): SearchablePlace[] =>
-  places.filter((other) => familyName(other) === familyName(place));

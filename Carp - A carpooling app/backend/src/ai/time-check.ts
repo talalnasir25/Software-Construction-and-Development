@@ -104,7 +104,7 @@ const weekdays: [RegExp, day: number][] = [
 // Numbers that have nothing to do with a time.
 const people = 'log|logo|logon|people|persons?|ppl|pax|passengers?|sawari|seats?|band[aeoy]|afra+d|dost|friends?|bach[aeoy]y?|kids?|of us';
 const subSector = String.raw`(?: ?/ ?\d{1,2}|-\d\b${isClock})?\b`; // the last part of i-8/4 or i8-4, but not in "g11-4 baje"
-const numberedPlaces = '(?:askari|dha|defen[cs]e|chaklala|gulrai?z|gulrez|westridge|(?:bahria|gauri|gh(?:au|ou|o)ri|fazal)(?: town)?|top ?city)'; // Askari 14, DHA 5
+const numberedPlaces = '(?:askari|dha|defen[cs]e|chaklala|gulrai?z|gulrez|westridge|(?:bahria|gauri|gh(?:au|ou|o)ri|fazal)(?: town)?|airport(?: housing)? society|top ?city)'; // Askari 14, DHA 5
 const otherNumbers = [
   new RegExp(String.raw`\b[a-io]-?\d{1,2}${subSector}`), // g-11, f10, i-8/4, o-9
   new RegExp(String.raw`\b[b-i] \d{1,2}${subSector}${isClock}`), // g 11

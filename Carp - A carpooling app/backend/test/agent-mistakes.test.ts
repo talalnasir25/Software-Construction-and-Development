@@ -141,6 +141,9 @@ test('if the AI changes the name of a place, the words of the rider count', asyn
     ['G-11 to COMSATS tomorrow 8 am', { pickup: 'G-11/3' }, 'G-11 Markaz to COMSATS University'],
     ['askari 14 to COMSATS tomorrow 8 am', { pickup: 'Askari' }, 'Askari 14 to COMSATS University'],
     ['G-11 to airport housing society tomorrow 8 am', { dropoff: 'airport' }, 'G-11 Markaz to Airport Housing Society'],
+    ['gulrez phase 3 to COMSATS tomorrow 8 am', { pickup: 'Gulraiz' }, 'Gulraiz Phase 3 to COMSATS University'],
+    ['from phase 3 gulraiz to COMSATS tomorrow 8 am', { pickup: 'Gulraiz Phase 3' }, 'Gulraiz Phase 3 to COMSATS University'],
+    ['gulraiz to COMSATS tomorrow 8 am', { pickup: 'Gulraiz Phase 3' }, 'Gulraiz to COMSATS University'],
   ];
   for (const [text, changes, route] of cases) {
     const chat = await newChat();
