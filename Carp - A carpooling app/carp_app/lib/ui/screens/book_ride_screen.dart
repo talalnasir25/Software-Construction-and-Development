@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -5,13 +6,15 @@ import 'package:flutter/material.dart';
 import '../../data/api_client.dart';
 import '../../data/carp_api.dart';
 import '../../domain/account.dart';
+import '../../domain/offer.dart';
 import '../../domain/ride.dart';
 import '../../theme/app_theme.dart';
 import '../app_state.dart';
 import '../format.dart';
 import '../widgets/common.dart';
+import '../widgets/offer_widgets.dart';
 import '../widgets/ride_widgets.dart';
-import 'place_search_screen.dart';
+import '../widgets/trip_fields.dart';
 import 'ride_details_screen.dart';
 
 /// Booking by hand: places, date and time, vehicle, fare, confirm.
@@ -25,79 +28,22 @@ class BookRideScreen extends StatefulWidget {
 class _BookRideScreenState extends State<BookRideScreen> {
   Place? _pickup;
   Place? _dropoff;
-  DateTime? _chosenDay;
-  TimeOfDay? _time;
+  TripTime _time = const TripTime();
   VehicleType _vehicle = VehicleType.car;
   int _passengers = 1;
 
   FareEstimate? _estimate;
   String? _estimateError;
+  List<Offer> _offers = const [];
 
   /// Goes along with the booking and only changes when the form changes. So
   /// trying the same booking again, after a lost connection, still saves one ride.
   String _requestKey = newRequestKey();
 
-  /// Today, until another day is chosen. Also today again when the app stayed open overnight.
-  DateTime get _day {
-    final today = DateUtils.dateOnly(islamabadClock(DateTime.now()));
-    final chosen = _chosenDay;
-    return chosen == null || chosen.isBefore(today) ? today : chosen;
-  }
-
-  DateTime? get _pickupAt {
-    final day = _day, time = _time;
-    return time == null ? null : fromIslamabadClock(DateTime(day.year, day.month, day.day, time.hour, time.minute));
-  }
-
   void _change(VoidCallback update) => setState(() {
         update();
         _requestKey = newRequestKey();
       });
-
-  // ----------------------------------------------------------------- Choices
-
-  Future<void> _choosePlace({required bool isPickup}) async {
-    final place = await Navigator.of(context).push<Place>(
-      MaterialPageRoute(builder: (_) => PlaceSearchScreen(title: isPickup ? 'Pickup' : 'Drop-off')),
-    );
-    if (place == null || !mounted) return;
-    _change(() => isPickup ? _pickup = place : _dropoff = place);
-    await _loadFare();
-  }
-
-  Future<void> _swapPlaces() async {
-    _change(() {
-      final oldPickup = _pickup;
-      _pickup = _dropoff;
-      _dropoff = oldPickup;
-    });
-    await _loadFare();
-  }
-
-  Future<void> _chooseDay() async {
-    final today = DateUtils.dateOnly(islamabadClock(DateTime.now()));
-    final maxDaysAhead = AppScope.read(context).rules?.maxDaysAhead ?? 30;
-    final day = await showDatePicker(
-      context: context,
-      currentDate: today,
-      initialDate: _day,
-      firstDate: today,
-      lastDate: today.add(Duration(days: maxDaysAhead)),
-    );
-    if (day != null && mounted) _change(() => _chosenDay = day);
-  }
-
-  Future<void> _chooseTime() async {
-    final time = await showTimePicker(
-      context: context,
-      initialTime: _time ?? TimeOfDay.fromDateTime(islamabadClock(DateTime.now().add(const Duration(minutes: 30)))),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: false), // always AM and PM, like the rest of the app
-        child: child!,
-      ),
-    );
-    if (time != null && mounted) _change(() => _time = time);
-  }
 
   // -------------------------------------------------------- Fare and booking
 
@@ -106,24 +52,59 @@ class _BookRideScreenState extends State<BookRideScreen> {
     setState(() {
       _estimate = null;
       _estimateError = null;
+      _offers = const [];
     });
     if (pickup == null || dropoff == null) return;
+    final api = AppScope.read(context).api;
     FareEstimate? estimate;
+    var offers = const <Offer>[];
     String? error;
     try {
-      estimate = await AppScope.read(context).api.estimateFare(pickup, dropoff);
-    } on ApiException catch (e) {
-      error = e.message;
+      (estimate, offers) = await (api.estimateFare(pickup, dropoff), api.offersNear(pickup, dropoff)).wait;
+    } on ParallelWaitError<Object?, (AsyncError?, AsyncError?)> catch (e) {
+      final problem = (e.errors.$1 ?? e.errors.$2)!.error;
+      if (problem is! ApiException) rethrow;
+      error = problem.message;
     }
     if (!mounted || pickup != _pickup || dropoff != _dropoff) return; // the places changed in the meantime
     setState(() {
       _estimate = estimate;
       _estimateError = error;
+      _offers = offers;
     });
   }
 
+  /// Takes the ride of a driver nearby instead of booking an own one.
+  Future<void> _take(Offer offer) async {
+    final isSure = await confirmDialog(
+      context,
+      title: 'Take this ride?',
+      message: '${offer.driver.name} drives from ${offer.pickup.name} to ${offer.dropoff.name}, ${sayDateTime(offer.pickupAt)}, '
+          'for ${rs(offer.fare)} and ${passengersText(_passengers)}.',
+      confirmLabel: 'Take ride',
+      cancelLabel: 'Not now',
+    );
+    if (!isSure || !mounted) return;
+    final app = AppScope.read(context);
+    Ride? ride;
+    await runAction(context, () async => ride = await app.api.takeOffer(offer.id, passengers: _passengers, requestKey: _requestKey));
+    if (!mounted) return;
+    app.ridesChanged();
+    if (ride == null) return _loadFare(); // somebody else was faster
+    _clear();
+    RideDetailsScreen.open(context, ride!.id);
+  }
+
+  void _clear() => _change(() {
+        _pickup = null;
+        _dropoff = null;
+        _estimate = null;
+        _offers = const [];
+        _time = const TripTime();
+      });
+
   Future<void> _book() async {
-    final pickup = _pickup, dropoff = _dropoff, pickupAt = _pickupAt, estimate = _estimate;
+    final pickup = _pickup, dropoff = _dropoff, pickupAt = _time.moment, estimate = _estimate;
     if (pickup == null || dropoff == null) {
       return showMessage(context, 'Please choose a pickup and a drop-off place.', isError: true);
     }
@@ -159,13 +140,7 @@ class _BookRideScreenState extends State<BookRideScreen> {
     });
     if (ride == null || !mounted) return;
     app.ridesChanged();
-    _change(() {
-      _pickup = null;
-      _dropoff = null;
-      _estimate = null;
-      _chosenDay = null;
-      _time = null;
-    });
+    _clear();
     RideDetailsScreen.open(context, ride!.id);
   }
 
@@ -173,58 +148,22 @@ class _BookRideScreenState extends State<BookRideScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pickupAt = _pickupAt;
     final maxPassengers = AppScope.of(context).rules?.maxPassengers[_vehicle] ?? 1;
 
     return PageList(children: [
-      Card(
-        clipBehavior: Clip.antiAlias,
-        child: Row(children: [
-          Expanded(
-            child: Column(children: [
-              _PlaceTile(
-                icon: Icons.trip_origin,
-                color: context.colors.primary,
-                label: 'Pickup',
-                place: _pickup,
-                onTap: () => _choosePlace(isPickup: true),
-              ),
-              const Divider(height: 1, indent: 56),
-              _PlaceTile(
-                icon: Icons.location_on,
-                color: context.palette.highlight,
-                label: 'Drop-off',
-                place: _dropoff,
-                onTap: () => _choosePlace(isPickup: false),
-              ),
-            ]),
-          ),
-          IconButton(
-            tooltip: 'Swap pickup and drop-off',
-            icon: const Icon(Icons.swap_vert),
-            onPressed: _pickup == null && _dropoff == null ? null : _swapPlaces,
-          ),
-          const SizedBox(width: Gap.s),
-        ]),
+      PlacesCard(
+        pickup: _pickup,
+        dropoff: _dropoff,
+        onChanged: (pickup, dropoff) {
+          _change(() {
+            _pickup = pickup;
+            _dropoff = dropoff;
+          });
+          _loadFare();
+        },
       ),
       const SectionTitle('When'),
-      Row(children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: _chooseDay,
-            icon: const Icon(Icons.calendar_today_outlined, size: 18),
-            label: Text(formatDay(fromIslamabadClock(_day))),
-          ),
-        ),
-        const SizedBox(width: Gap.m),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: _chooseTime,
-            icon: const Icon(Icons.schedule, size: 18),
-            label: Text(pickupAt == null ? 'Choose a time' : formatTime(pickupAt)),
-          ),
-        ),
-      ]),
+      TimeButtons(value: _time, onChanged: (time) => _change(() => _time = time)),
       const SectionTitle('Vehicle'),
       SizedBox(
         width: double.infinity,
@@ -253,28 +192,14 @@ class _BookRideScreenState extends State<BookRideScreen> {
       ],
       const SizedBox(height: Gap.l),
       BusyButton(label: 'Book this ride', icon: Icons.check, onPressed: _book),
+      if (_offers.isNotEmpty) ...[
+        const SectionTitle('Or take a ride nearby'),
+        for (final offer in _offers) ...[
+          OfferCard(key: ValueKey(offer.id), offer, onTake: () => _take(offer)),
+          const SizedBox(height: Gap.m),
+        ],
+      ],
     ]);
-  }
-}
-
-class _PlaceTile extends StatelessWidget {
-  const _PlaceTile({required this.icon, required this.color, required this.label, required this.place, required this.onTap});
-
-  final IconData icon;
-  final Color color;
-  final String label;
-  final Place? place;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = TextStyle(color: context.colors.onSurfaceVariant);
-    return ListTile(
-      leading: Icon(icon, color: color),
-      title: Text(place?.name ?? label, style: place == null ? muted : const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(place == null ? 'Choose a place' : '${place!.area}, ${place!.city}', style: muted),
-      onTap: onTap,
-    );
   }
 }
 

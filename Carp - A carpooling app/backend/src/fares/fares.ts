@@ -7,17 +7,19 @@ interface Position {
   longitude: number;
 }
 
-/** Straight line between two places, made a bit longer because roads are never straight. */
-export function roadKm(from: Position, to: Position): number {
+export function straightKm(from: Position, to: Position): number {
   const radians = (degrees: number) => (degrees * Math.PI) / 180;
   const half =
     Math.sin(radians(to.latitude - from.latitude) / 2) ** 2 +
     Math.cos(radians(from.latitude)) *
       Math.cos(radians(to.latitude)) *
       Math.sin(radians(to.longitude - from.longitude) / 2) ** 2;
-  const straightKm = 2 * 6371 * Math.asin(Math.sqrt(half));
-  return Math.max(0.1, Math.round(straightKm * rules.booking.roadFactor * 10) / 10);
+  return 2 * 6371 * Math.asin(Math.sqrt(half));
 }
+
+/** The straight line, made a bit longer because roads are never straight. */
+export const roadKm = (from: Position, to: Position): number =>
+  Math.max(0.1, Math.round(straightKm(from, to) * rules.booking.roadFactor * 10) / 10);
 
 /** Whole rupees, always rounded up. */
 export function fareFor(type: VehicleType, km: number): number {

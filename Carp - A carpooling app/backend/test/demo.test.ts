@@ -32,6 +32,14 @@ test('no driver has two rides at the same time', async () => {
   assert.equal(overlaps, 0);
 });
 
+test('only completed rides are rated, by the two people who were there, and nearly all ratings are good', async () => {
+  const wrong = `ratings t JOIN rides r ON r.id = t.ride_id WHERE r.status <> 'completed' OR t.created_at < r.updated_at
+    OR (t.rated_by, t.rated_user) NOT IN ((r.rider_id, r.driver_id), (r.driver_id, r.rider_id))`;
+  assert.equal(await count(wrong), 0);
+  assert.ok((await count('ratings')) > 150);
+  assert.equal(await count(`user_ratings s JOIN driver_profiles p ON p.user_id = s.user_id WHERE s.average BETWEEN 4 AND 5`), 10);
+});
+
 test('the login screen gets the demo logins, and they work', async () => {
   const { body } = await call('GET', '/config');
   assert.equal(body.demoLogins.length, 4);
@@ -40,5 +48,7 @@ test('the login screen gets the demo logins, and they work', async () => {
     assert.equal(login.status, 200);
     const rides = await call('GET', '/rides?list=past', undefined, login.body.token);
     assert.ok(rides.body.rides.length > 5, `${email} has a history`);
+    const newest = rides.body.rides.find((ride: { status: string }) => ride.status === 'completed');
+    assert.deepEqual(newest.ratings, { byRider: null, byDriver: null }, `${email} can still rate the newest ride`);
   }
 });

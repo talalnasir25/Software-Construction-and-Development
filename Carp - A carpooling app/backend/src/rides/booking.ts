@@ -1,11 +1,12 @@
 // Books a ride. The form and the AI agent both use createRide, so both follow the same rules.
 
 import { z } from 'zod';
-import { rules, vehicleTypes } from '../config.ts';
+import { rules, vehicleTypes, type VehicleType } from '../config.ts';
 import { inTransaction, isDuplicate, query } from '../db.ts';
 import { AppError } from '../errors.ts';
 import { fareFor, roadKm } from '../fares/fares.ts';
 import { findPlace, type PlaceWithPosition } from '../locations/places.ts';
+import { notify } from '../notify/notify.ts';
 import { findRide, type Ride } from './rides.ts';
 import { cancelRideIn } from './status.ts';
 
@@ -39,7 +40,9 @@ export async function planTrip({ pickupId, dropoffId }: z.infer<typeof tripInput
 
 const minute = 60_000;
 
-function checkPickupTime(pickupAt: Date, now = new Date()): void {
+export const wholeMinute = (moment: Date): Date => new Date(Math.floor(moment.getTime() / minute) * minute);
+
+export function checkPickupTime(pickupAt: Date, now = new Date()): void {
   const { minMinutesAhead, maxDaysAhead } = rules.booking;
   const wait = pickupAt.getTime() - now.getTime();
   if (wait < 0) throw new AppError(400, 'PAST_TIME', 'This time has already passed. Please choose a later one.');
@@ -49,6 +52,13 @@ function checkPickupTime(pickupAt: Date, now = new Date()): void {
   if (wait > maxDaysAhead * 24 * 60 * minute) {
     throw new AppError(400, 'TOO_FAR', `Rides can be booked up to ${maxDaysAhead} days ahead.`);
   }
+}
+
+export function checkPassengers(vehicleType: VehicleType, passengers: number, seats = Infinity): void {
+  const maxPassengers = Math.min(seats, rules.vehicles[vehicleType].maxPassengers);
+  if (passengers <= maxPassengers) return;
+  const people = maxPassengers === 1 ? '1 passenger' : `${maxPassengers} passengers`;
+  throw new AppError(400, 'TOO_MANY_PASSENGERS', `${seats === Infinity ? `A ${vehicleType}` : `This ${vehicleType}`} takes at most ${people}.`, { maxPassengers });
 }
 
 /** [replaces] is a booked ride that is cancelled in the same step: either both happen or nothing. */
@@ -63,14 +73,10 @@ export async function createRide(
   if (saved) return { ride: saved, isNew: false };
 
   const { pickup, dropoff, distanceKm } = await planTrip(request);
-  const pickupAt = new Date(Math.floor(request.pickupAt.getTime() / minute) * minute);
+  const pickupAt = wholeMinute(request.pickupAt);
   checkPickupTime(pickupAt, now);
   const { vehicleType, passengers } = request;
-  const { maxPassengers } = rules.vehicles[vehicleType];
-  if (passengers > maxPassengers) {
-    const people = maxPassengers === 1 ? '1 passenger' : `${maxPassengers} passengers`;
-    throw new AppError(400, 'TOO_MANY_PASSENGERS', `A ${vehicleType} takes at most ${people}.`, { maxPassengers });
-  }
+  checkPassengers(vehicleType, passengers);
 
   try {
     const id = await inTransaction(async (db) => {
@@ -85,7 +91,9 @@ export async function createRide(
       await query('INSERT INTO ride_events (ride_id, to_status, changed_by) VALUES ($1, $2, $3)', [ride!.id, 'requested', riderId], db);
       return ride!.id;
     });
-    return { ride: (await findRide(id))!, isNew: true };
+    const ride = (await findRide(id))!;
+    notify.newRequest(ride);
+    return { ride, isNew: true };
   } catch (error) {
     if (isDuplicate(error, 'rides_request_key')) {
       return { ride: (await findByRequestKey(riderId, request.requestKey))!, isNew: false };

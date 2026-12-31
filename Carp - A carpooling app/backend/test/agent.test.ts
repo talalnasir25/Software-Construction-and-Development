@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { addDays, books, fake, islamabadClock, newChat, says, tomorrow, useProvider } from './chat.ts';
-import { call, newDriver, query, signUp, useBackend } from './helpers.ts';
+import { call, newDriver, query, signUp, useBackend, type Answer } from './helpers.ts';
 
 const { AiUnavailable } = await import('../src/ai/provider.ts');
 const { clockText, languageOf } = await import('../src/ai/phrases.ts');
@@ -111,8 +111,8 @@ test('the same ride is not booked twice, and a repeated message counts once', as
   const chat = await newChat();
   useProvider(fake(books()));
   const key = randomUUID();
-  const first = await chat.send('G-11 to COMSATS tomorrow 8 am', key);
-  const again = await chat.send('G-11 to COMSATS tomorrow 8 am', key); // the answer got lost on the way
+  const first = await chat.send('post a ride G-11 to COMSATS tomorrow 8 am', key);
+  const again = await chat.send('post a ride G-11 to COMSATS tomorrow 8 am', key); // the answer got lost on the way
   assert.deepEqual(again.body.messages.map((m: any) => m.id), first.body.messages.map((m: any) => m.id));
 
   const second = await chat.say('book G-11 to COMSATS tomorrow 8 am');
@@ -123,15 +123,21 @@ test('the same ride is not booked twice, and a repeated message counts once', as
 
 test('the same message sent twice at the same moment makes one ride, another one has to wait', async () => {
   const chat = await newChat();
+  let isAsked = () => {};
+  let answerNow = () => {};
+  const asked = new Promise<void>((resolve) => (isAsked = resolve));
+  const allowed = new Promise<void>((resolve) => (answerNow = resolve));
   const slow = fake(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    isAsked();
+    await allowed;
     return books();
   });
   useProvider(slow);
   const key = randomUUID();
-  const twins = Promise.all([chat.send('G-11 to COMSATS tomorrow 8 am', key), chat.send('G-11 to COMSATS tomorrow 8 am', key)]);
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  const twins = Promise.all([1, 2].map(() => chat.send('post a ride G-11 to COMSATS tomorrow 8 am', key))) as Promise<[Answer, Answer]>;
+  await asked;
   const other = await chat.send('G-11 to COMSATS tomorrow 9 am');
+  answerNow();
   assert.equal(other.body.error?.code, 'BUSY');
   const [one, two] = await twins;
   assert.equal(one.status, 201, JSON.stringify(one.body));
@@ -198,7 +204,7 @@ test('the AI gets no email, phone number, password or other chat', async () => {
 test('the chat is saved, and only its rider can read it', async () => {
   const chat = await newChat();
   useProvider(fake(books()));
-  await chat.say('G-11 to COMSATS tomorrow 8 am');
+  await chat.ask('post a ride G-11 to COMSATS tomorrow 8 am');
   const mine = await call('GET', '/ai/messages', undefined, chat.rider.token);
   assert.deepEqual(mine.body.messages.map((m: any) => m.sender), ['rider', 'assistant']);
   assert.equal(mine.body.messages[1].ride.pickup.name, 'G-11 Markaz');

@@ -90,7 +90,7 @@ class InfoRow extends StatelessWidget {
 
 /// One ride in a list.
 class RideCard extends StatelessWidget {
-  const RideCard(this.ride, {super.key, this.person, this.onTap, this.action});
+  const RideCard(this.ride, {super.key, this.person, this.onTap, this.action, this.canRate = false});
 
   final Ride ride;
 
@@ -100,6 +100,9 @@ class RideCard extends StatelessWidget {
 
   /// A button under the ride, for example "Accept".
   final Widget? action;
+
+  /// Shows a hint that a completed ride has no stars from this person yet.
+  final bool canRate;
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +137,15 @@ class RideCard extends StatelessWidget {
                 Text(rs(ride.fare),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             ]),
+            if (canRate) ...[
+              const SizedBox(height: Gap.s),
+              Row(children: [
+                Icon(Icons.star_outline_rounded, size: 18, color: context.palette.highlightText),
+                const SizedBox(width: Gap.s),
+                Text('Tap to rate this ride',
+                    style: TextStyle(color: context.palette.highlightText, fontWeight: FontWeight.w600)),
+              ]),
+            ],
             if (action != null) ...[const SizedBox(height: Gap.m), action!],
           ]),
         ),

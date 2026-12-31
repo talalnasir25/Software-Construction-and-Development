@@ -2,6 +2,7 @@
 
 import { inTransaction, query, type Db } from '../db.ts';
 import { AppError } from '../errors.ts';
+import { offersShown, type Offer, type OfferNearby } from '../offers/offers.ts';
 import { findRide, rideFor, type Ride } from '../rides/rides.ts';
 import type { User } from '../users/users.ts';
 import { answerRider, type ChatLine } from './agent.ts';
@@ -15,20 +16,22 @@ interface SavedMessage {
   text: string;
   choices: string[];
   rideId: number | null;
+  offers: OfferNearby[];
   createdAt: Date;
 }
 
 /** A message as the app shows it. A booking comes with its ride, so the app can draw a card. */
-export interface ChatMessage extends Omit<SavedMessage, 'rideId'> {
+export interface ChatMessage extends Omit<SavedMessage, 'rideId' | 'offers'> {
   ride: Ride | null;
+  offers: (Offer & OfferNearby)[]; // the first choices take them, in the same order
 }
 
 const selectMessage = `
-  SELECT id, sender, text, choices, ride_id AS "rideId", created_at AS "createdAt" FROM ai_messages`;
+  SELECT id, sender, text, choices, ride_id AS "rideId", offers, created_at AS "createdAt" FROM ai_messages`;
 
-async function forApp(rider: User, { rideId, ...message }: SavedMessage): Promise<ChatMessage> {
+async function forApp(rider: User, { rideId, offers, ...message }: SavedMessage): Promise<ChatMessage> {
   const ride = rideId === null ? null : await findRide(rideId);
-  return { ...message, ride: ride && rideFor(rider, ride) };
+  return { ...message, ride: ride && rideFor(rider, ride), offers: await offersShown(offers) };
 }
 
 async function latestConversation(riderId: number, db?: Db): Promise<number | undefined> {
@@ -90,7 +93,7 @@ export async function sendMessage(rider: User, text: string, requestKey: string)
 
 async function answerMessage(rider: User, conversation: number, messageId: number): Promise<SavedMessage> {
   const lines = await query<ChatLine>(
-    `SELECT m.sender, m.text, m.choices, m.ride_id AS "rideId",
+    `SELECT m.sender, m.text, m.choices, m.ride_id AS "rideId", m.offers,
             (SELECT json_build_object('name', t.tool, 'input', t.input) FROM ai_tool_calls t
              WHERE t.message_id = m.answers ORDER BY t.id DESC LIMIT 1) AS "lastCall"
      FROM ai_messages m WHERE m.conversation_id = $1 AND m.id <= $2 ORDER BY m.id DESC LIMIT $3`,
@@ -110,9 +113,9 @@ async function answerMessage(rider: User, conversation: number, messageId: numbe
       },
     });
     const [saved] = await query<SavedMessage>(
-      `INSERT INTO ai_messages (conversation_id, sender, text, choices, ride_id, answers) VALUES ($1, 'assistant', $2, $3, $4, $5)
-       RETURNING id, sender, text, choices, ride_id AS "rideId", created_at AS "createdAt"`,
-      [conversation, reply.text, reply.choices, reply.rideId, messageId],
+      `INSERT INTO ai_messages (conversation_id, sender, text, choices, ride_id, offers, answers) VALUES ($1, 'assistant', $2, $3, $4, $5, $6)
+       RETURNING id, sender, text, choices, ride_id AS "rideId", offers, created_at AS "createdAt"`,
+      [conversation, reply.text, reply.choices, reply.rideId, JSON.stringify(reply.offers ?? []), messageId],
     );
     return saved!;
   } catch (error) {

@@ -137,25 +137,30 @@ D:\SCD-Mobile-App\
 | Table | Main columns |
 |---|---|
 | `users` | id, full_name, email (unique), phone, password_hash, role (rider, driver, admin), is_active, created_at |
-| `sessions` | id, user_id, token_hash, created_at, expires_at |
+| `sessions` | id, user_id, token_hash, push_id (the phone's address for notifications), created_at, expires_at |
 | `driver_profiles` | user_id, is_online |
 | `vehicles` | id, driver_id, type (car, bike), model, color, plate, seats, is_current. A driver has one current vehicle. Older ones stay for the ride history |
 | `locations` | id, name, area, city, latitude, longitude |
 | `location_aliases` | location_id, alias, for example "g11", "cui" or "faisal masjid" |
+| `offers` | id, driver_id, pickup_id, dropoff_id, pickup_at, withdrawn_at, created_at. A ride that a driver offers |
+| `ratings` | ride_id, rated_by, rated_user, stars (1 to 5), comment, created_at |
+| `password_resets` | The hashed code of a "Forgot password" email, and how often it was tried |
 | `rides` | id, rider_id, driver_id, vehicle_id, pickup_id, dropoff_id, pickup_at, passengers, vehicle_type, distance_km, estimated_fare, final_fare, commission, cancel_fee, status, booked_by (form, ai), request_key, cancel_reason, created_at, updated_at |
 | `ride_events` | id, ride_id, from_status, to_status, changed_by, created_at |
 | `ai_conversations` | id, rider_id, created_at |
-| `ai_messages` | id, conversation_id, sender (rider, assistant), text, choices (the buttons), ride_id, request_key, answers (the message it replies to), created_at |
+| `ai_messages` | id, conversation_id, sender (rider, assistant), text, choices (the buttons), ride_id, offers (the offered rides below it), request_key, answers (the message it replies to), created_at |
 | `ai_tool_calls` | id, message_id, tool, input, result, succeeded, milliseconds, model |
 | `schema_migrations` | version, applied_at |
 
 ### Ride status
 
 ```
-requested ---> accepted ---> started ---> completed
+requested <--> accepted ---> started ---> completed
     |              |
     +--------------+---> cancelled
 ```
+
+It goes back to `requested` if the driver cancels before the pickup time. Then other drivers can take it.
 
 ### Rules the database enforces itself
 
@@ -176,6 +181,8 @@ requested ---> accepted ---> started ---> completed
 | `GET /connect` | anyone | Page behind the QR code that opens the app with the right address |
 | `POST /auth/signup` | anyone | New rider, or new driver with a vehicle |
 | `POST /auth/login`, `POST /auth/logout` | anyone, logged in | Log in and out |
+| `POST /auth/forgot`, `POST /auth/reset` | anyone | Get a code by email, and set a new password with it |
+| `PUT /me/phone` | logged in | Where this phone gets its notifications |
 | `GET /me`, `PATCH /me` | logged in | See and edit the profile |
 | `PUT /me/vehicle` | driver | Edit the vehicle |
 | `GET /locations?search=` | logged in | Find a place, typos allowed |
@@ -183,7 +190,11 @@ requested ---> accepted ---> started ---> completed
 | `POST /rides` | rider | Book a ride |
 | `GET /rides?list=upcoming` or `past` | rider, driver | Own rides only |
 | `GET /rides/:id` | its rider, its driver, admin | One ride with its status history |
-| `POST /rides/:id/cancel` | its rider | Cancel |
+| `POST /rides/:id/cancel` | its rider, its driver | Cancel |
+| `PUT /rides/:id/rating` | its rider, its driver | Rate the other person after the ride |
+| `GET /offers?pickupId=&dropoffId=` | rider | Offered rides within 2 km of both places |
+| `POST /offers/:id/take` | rider | Take an offered ride |
+| `GET /driver/offers`, `POST /driver/offers`, `DELETE /driver/offers/:id` | driver | Own offers |
 | `PUT /driver/online` | driver | Go online or offline |
 | `GET /driver/requests` | driver | Open requests that fit the vehicle |
 | `POST /rides/:id/accept`, `/start`, `/complete` | driver | Move the ride forward |
@@ -248,7 +259,10 @@ The agent never sees the database. It also never chooses whose account to use: e
 2. The backend gives the AI the message, the last messages of the chat, the current Islamabad date and time, and the tools. No email, phone number or password is sent.
 3. The AI asks for a tool, the backend runs it and returns the result. This repeats, 8 rounds at most.
 4. If something is unclear, the AI asks one short question.
-5. If everything is clear, the AI calls `create_booking`. The backend checks it and saves it.
+5. If everything is clear, the AI calls `create_booking`. The backend checks it and looks for rides that drivers offer within 2 km of both places, and within 2 hours of the time.
+   - Found: the rider sees them with the driver's phone number, and takes one or posts an own ride.
+   - None: Carp asks "Should I post your ride?", and posts it after a yes. "Post a ride from ..." needs no question.
+   - No time said yet: all coming offers count. This search needs no change in what the AI is told, because the backend starts it by itself.
 6. If the AI only talks although everything is clear, the backend asks it again and lets it answer only with a filled-in form. The form goes through the same checks as a tool.
 7. The backend writes the "booked" sentence and the ride card from the saved row, with a Cancel button. **The AI's words alone can never show a ride as booked.**
 8. When the rider answers a question that has buttons, the backend goes on by itself, without the AI. It also understands typed answers, such as "subah", "the airport one" or "yes".
@@ -438,17 +452,22 @@ Mine:
 - (assuming) The demo is at the university, with this PC left on at home. You told me it will be on an Android phone, but not where.
 - (assuming) The app keeps the name Carp, and its text is in English. The agent answers in the language the rider uses, English or Roman Urdu.
 - (assuming) One role per account. The admin account comes from the dummy data, so nobody can sign up as admin.
-- (assuming) Any email can sign up, and no confirmation email is sent.
+- (assuming) Any email can sign up, and no confirmation email is sent. The owner wants it to stay like this.
 - (assuming) No live GPS map. Places come from a saved list for Islamabad and Rawalpindi.
 - (assuming) Distance is the straight line between two places times 1.3.
 - (assuming) Fares until you give me the business model: car Rs 150 plus Rs 50 per km, bike Rs 60 plus Rs 22 per km, 10% commission.
 - (assuming) Payment is cash to the driver, outside the app.
-- (assuming) The rider can cancel free of charge before the ride starts. Drivers can't cancel yet.
+- (assuming) The rider can cancel free of charge before the ride starts. The driver can cancel an accepted ride too, free of charge.
 - (assuming) A request that no driver accepted is cancelled 15 minutes after its pickup time.
 - (assuming) A driver can't accept two rides whose pickup times are less than 60 minutes apart.
 - (assuming) A driver may start an accepted ride at any time, even before its pickup time. That also makes a demo possible without waiting.
 - (assuming) The rider pays the estimated fare. Without live GPS, the price does not change on the way.
-- (assuming) Rider and driver see each other's phone number only from accepting until the ride is over. Before that, drivers see only the rider's first name.
+- (assuming) Rider and driver see each other's phone number only from accepting until the ride is over. Before that, drivers see only the rider's first name. The exception is a driver who offers a ride: riders who search near that route see the number, because they should be able to call first (asked for by the owner).
+- (assuming) An offered ride is for one rider and that rider's group. Seats are not shared between strangers. It costs the normal fare of the driver's route.
+- (assuming) Who takes an offered ride has booked it at once. The driver does not confirm again.
+- (assuming) "Nearby" is 2 km in a straight line, for the pickup and the drop-off.
+- (assuming) A driver who cancels a ride can't take the same ride again.
+- (assuming) Ratings show as an average. Only the admin reads the comments.
 - (assuming) A login lasts 30 days.
 - (assuming) Without a number, it is 1 passenger. Without a date, it is today if the time is still ahead. The booking card shows both.
 - (assuming) Without a vehicle wish, it is a car.
@@ -469,7 +488,9 @@ These wait for your documents: business model details, your own user flows and U
 | The AI answers or uses a tool | If it only talks, it has to fill in a form (7.3) | The local AI often wrote "I am booking your ride" without doing it |
 | The AI knows which ride the rider means | The backend finds it out from the rider's words (7.3) | With two rides in one chat, the AI often changed the wrong one |
 | Every message goes to the AI | Answers to a question with buttons don't (7.3) | It is faster, and the AI has nothing to add there |
-| 40 test chats | 173 | Every mistake that I found became a new test, and the new places got their own chats |
+| The agent books by itself | It first shows offered rides nearby, or asks if it should post the ride | The owner asked for this on 31 December 2026 |
+| No ratings, notifications, "Forgot password" or cancelling by drivers | Built | The same |
+| 40 test chats | 181 | Every mistake that I found became a new test, and the new places got their own chats |
 | About 60 places, only a few of them in Rawalpindi | 395 | The owner asked for all sub-sectors, such as I-8/1 to I-8/4, and for the housing societies of Rawalpindi |
 | The AI asks which place is meant | The backend asks, with one button for each place (`places-said.ts`) | "Askari" or "Bahria Town" can be many places, and the AI may not choose one by itself |
 | `providers/gemini.ts` | Not built | There was no Gemini key |

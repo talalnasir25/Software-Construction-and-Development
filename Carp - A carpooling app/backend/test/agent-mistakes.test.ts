@@ -195,7 +195,8 @@ test('the AI may correct itself after a hint', async () => {
   );
   assert.deepEqual(calls, [
     { tool: 'create_booking', succeeded: false, model: 'fake' },
-    { tool: 'create_booking', succeeded: true, model: 'fake' },
+    { tool: 'create_booking', succeeded: true, model: 'fake' }, // asks if it should post the ride
+    { tool: 'create_booking', succeeded: true, model: 'no AI' }, // the rider said yes
   ]);
 });
 

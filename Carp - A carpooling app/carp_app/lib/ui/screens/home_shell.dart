@@ -8,12 +8,14 @@ import 'admin_lists.dart';
 import 'admin_overview_screen.dart';
 import 'book_ride_screen.dart';
 import 'chat_screen.dart';
+import 'driver_offers_screen.dart';
 import 'driver_requests_screen.dart';
 import 'my_rides_screen.dart';
 import 'profile_screen.dart';
+import 'ride_details_screen.dart';
 import 'server_screen.dart';
 
-enum HomeTab { chat, book, requests, overview, rides, users, profile }
+enum HomeTab { chat, book, requests, offers, overview, rides, users, profile }
 
 /// How a tab looks in the bottom navigation, and its page.
 class _Tab {
@@ -40,6 +42,7 @@ const _tabs = {
   ],
   Role.driver: [
     _Tab(HomeTab.requests, 'Requests', Icons.inbox_outlined, Icons.inbox, DriverRequestsScreen()),
+    _Tab(HomeTab.offers, 'Offers', Icons.add_road, Icons.add_road, DriverOffersScreen(), title: 'Offered rides'),
     _myRides,
     _profile,
   ],
@@ -65,6 +68,36 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   final _opened = {0}; // a page is built at its first visit and then kept
+
+  late final AppState _app;
+
+  @override
+  void initState() {
+    super.initState();
+    _app = AppScope.read(context);
+    _app.tapped.addListener(_openTapped);
+    // A tap can also have started the app, before this page was there.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openTapped());
+  }
+
+  @override
+  void dispose() {
+    _app.tapped.removeListener(_openTapped);
+    super.dispose();
+  }
+
+  /// Opens what a tapped notification is about.
+  void _openTapped() {
+    final tap = _app.tapped.value;
+    if (tap == null || !mounted) return;
+    _app.tapped.value = null;
+    Navigator.of(context).popUntil((page) => page.isFirst);
+    if (tap.rideId case final rideId?) {
+      RideDetailsScreen.open(context, rideId);
+    } else if (_app.user?.role == Role.driver) {
+      _openTab(HomeTab.requests);
+    }
+  }
 
   List<_Tab> get _myTabs => _tabs[AppScope.read(context).user!.role]!;
 

@@ -3,9 +3,14 @@
 
 process.env.PGDATABASE = 'carp_test';
 
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { after, before } from 'node:test';
+
+const { passwordCost } = await import('../src/auth/passwords.ts');
+export const realPasswordCost = { ...passwordCost };
+Object.assign(passwordCost, { N: 1024, p: 1 }); // the tests create hundreds of accounts
 
 const { createApp } = await import('../src/app.ts');
 const { pool, query } = await import('../src/db.ts');
@@ -15,6 +20,7 @@ const { migrate } = await import('../src/migrate.ts');
 export { pool, query };
 
 let base = '';
+const placeIds = new Map<string, number>();
 
 /**
  * Call this once at the top of a test file. Each file gets its own tables, so files can run
@@ -29,6 +35,7 @@ export function useBackend(prepare?: () => Promise<void>): void {
     await query(`CREATE SCHEMA ${schema}`);
     await migrate();
     await loadPlaces();
+    for (const place of await query<{ id: number; name: string }>('SELECT id, name FROM locations')) placeIds.set(place.name, place.id);
     server = createApp().listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -88,9 +95,51 @@ export function newDriver(changes: object = {}) {
   };
 }
 
+export interface Person {
+  token: string;
+  id: number;
+}
+
 /** Signs up an account and returns its token and id. */
-export async function signUp(account: object): Promise<{ token: string; id: number }> {
+export async function signUp(account: object): Promise<Person> {
   const { status, body } = await call('POST', '/auth/signup', account);
   if (status !== 201) throw new Error(`Sign up failed: ${JSON.stringify(body)}`);
   return { token: body.token, id: body.user.id };
 }
+
+export async function onlineDriver(changes: object = {}): Promise<Person> {
+  const person = await signUp(newDriver(changes));
+  await call('PUT', '/driver/online', { online: true }, person.token);
+  return person;
+}
+
+export function placeId(name: string): number {
+  const id = placeIds.get(name);
+  assert.ok(id, `${name} is in the list of places`);
+  return id;
+}
+
+let hour = 24;
+
+/** A valid booking. Every call uses another hour, so rides don't get in each other's way. */
+export function trip(changes: object = {}) {
+  hour += 2;
+  return {
+    pickupId: placeId('G-11 Markaz'),
+    dropoffId: placeId('COMSATS University'),
+    pickupAt: new Date(Date.now() + hour * 3_600_000).toISOString(),
+    passengers: 1,
+    vehicleType: 'car',
+    requestKey: randomUUID(),
+    ...changes,
+  };
+}
+
+export async function bookAs(rider: Person, changes: object = {}) {
+  const { status, body } = await call('POST', '/rides', trip(changes), rider.token);
+  assert.equal(status, 201, JSON.stringify(body));
+  return body.ride;
+}
+
+/** Accepts, starts, completes or cancels a ride. */
+export const step = (ride: { id: number }, name: string, person: Person) => call('POST', `/rides/${ride.id}/${name}`, {}, person.token);

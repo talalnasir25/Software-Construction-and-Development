@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { call, newDriver, newRider, query, signUp, useBackend } from './helpers.ts';
+import { call, newDriver, newRider, query, realPasswordCost, signUp, useBackend } from './helpers.ts';
+
+const { hashPassword, isCorrectPassword, passwordCost } = await import('../src/auth/passwords.ts');
 
 useBackend();
 
@@ -87,6 +89,16 @@ test('the profile and the vehicle can be edited, but only by the right role', as
   assert.equal((await call('PUT', '/me/vehicle', vehicle, rider.token)).status, 403);
   assert.equal((await call('PUT', '/me/vehicle', vehicle)).status, 401);
   assert.equal((await call('GET', '/me', undefined, 'made-up-token')).status, 401);
+});
+
+test('a real password hash is expensive to guess', async () => {
+  const cheap = { ...passwordCost };
+  Object.assign(passwordCost, realPasswordCost);
+  const saved = await hashPassword('test-password');
+  Object.assign(passwordCost, cheap);
+  assert.match(saved, /^scrypt\$32768\$8\$3\$/);
+  assert.equal(await isCorrectPassword('test-password', saved), true); // it keeps the cost that it was made with
+  assert.equal(await isCorrectPassword('test-passwort', saved), false);
 });
 
 test('passwords and tokens are not readable in the database', async () => {

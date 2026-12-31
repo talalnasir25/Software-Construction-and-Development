@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { call, newDriver, newRider, query, signUp, useBackend } from './helpers.ts';
+import { bookAs, call, newDriver, newRider, onlineDriver, placeId, query, signUp, step, trip, useBackend, type Person } from './helpers.ts';
 
 const { inTransaction } = await import('../src/db.ts');
 const { createRide } = await import('../src/rides/booking.ts');
@@ -9,55 +9,18 @@ const { cancelExpiredRides } = await import('../src/rides/status.ts');
 const { fareFor, percentOf, roadKm } = await import('../src/fares/fares.ts');
 const { listedPlaces, loadPlaces } = await import('../src/locations/load-places.ts');
 
-interface Person {
-  token: string;
-  id: number;
-}
 let rider: Person;
 let driver: Person;
 let g11: number;
 let comsats: number;
-let hour = 24;
 
-async function placeNamed(name: string, token: string): Promise<number> {
-  const { body } = await call('GET', `/locations?search=${encodeURIComponent(name)}`, undefined, token);
-  assert.equal(body.places[0].name, name);
-  return body.places[0].id;
-}
-
-/** A valid request. Every call uses another hour, so rides don't get in each other's way. */
-function trip(changes: object = {}) {
-  hour += 2;
-  return {
-    pickupId: g11,
-    dropoffId: comsats,
-    pickupAt: new Date(Date.now() + hour * 3_600_000).toISOString(),
-    passengers: 1,
-    vehicleType: 'car',
-    requestKey: randomUUID(),
-    ...changes,
-  };
-}
-
-async function book(changes: object = {}, person = rider) {
-  const { status, body } = await call('POST', '/rides', trip(changes), person.token);
-  assert.equal(status, 201, JSON.stringify(body));
-  return body.ride;
-}
-
-const step = (ride: { id: number }, name: string, person: Person) => call('POST', `/rides/${ride.id}/${name}`, {}, person.token);
-
-async function onlineDriver(changes: object = {}): Promise<Person> {
-  const person = await signUp(newDriver(changes));
-  await call('PUT', '/driver/online', { online: true }, person.token);
-  return person;
-}
+const book = (changes: object = {}, person = rider) => bookAs(person, changes);
 
 useBackend(async () => {
   rider = await signUp(newRider({ name: 'Sara Malik' }));
   driver = await onlineDriver();
-  g11 = await placeNamed('G-11 Markaz', rider.token);
-  comsats = await placeNamed('COMSATS University', rider.token);
+  g11 = placeId('G-11 Markaz');
+  comsats = placeId('COMSATS University');
 });
 
 test('the app gets all places, and a search gives the whole family of a name', async () => {
@@ -236,7 +199,7 @@ test("nobody can see or change someone else's ride", async () => {
   assert.equal((await call('GET', `/rides/${ride.id}`, undefined, otherDriver.token)).status, 404);
   assert.equal((await step(ride, 'cancel', stranger)).status, 404);
   assert.equal((await step(ride, 'start', otherDriver)).status, 404);
-  assert.equal((await step(ride, 'cancel', driver)).status, 403); // drivers can't cancel yet
+  assert.equal((await step(ride, 'cancel', otherDriver)).status, 404);
   assert.equal((await step(ride, 'accept', rider)).status, 403);
   assert.equal((await call('GET', '/driver/requests', undefined, rider.token)).status, 403);
   assert.equal((await call('POST', '/rides', trip(), driver.token)).status, 403);

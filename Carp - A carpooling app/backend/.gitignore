@@ -1,5 +1,9 @@
 # Keys and passwords stay on this PC
 .env
+firebase/*
+!firebase/README.txt
+*firebase-adminsdk*.json
+google-services.json
 
 node_modules/
 *.log

@@ -4,6 +4,7 @@ import '../../domain/rules.dart';
 import '../../theme/app_theme.dart';
 import '../app_state.dart';
 import '../widgets/common.dart';
+import 'forgot_password_screen.dart';
 import 'server_screen.dart';
 import 'signup_screen.dart';
 
@@ -82,7 +83,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: Gap.m),
                     PasswordField(controller: _password, onSubmitted: _login),
-                    const SizedBox(height: Gap.l),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => _open(ForgotPasswordScreen(email: _email.text.trim())),
+                        child: const Text('Forgot password?'),
+                      ),
+                    ),
+                    const SizedBox(height: Gap.s),
                     BusyButton(label: 'Log in', icon: Icons.login, onPressed: _login),
                     const SizedBox(height: Gap.s),
                     TextButton(onPressed: () => _open(const SignupScreen()), child: const Text('New here? Create an account')),

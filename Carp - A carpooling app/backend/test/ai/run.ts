@@ -17,6 +17,7 @@ import type { User } from '../../src/users/users.ts';
 const { answerRider, loadAi } = await import('../../src/ai/agent.ts');
 const { aiProvider, useProvider } = await import('../../src/ai/provider.ts');
 const { ollama } = await import('../../src/ai/providers/ollama.ts');
+const { isPostButton } = await import('../../src/ai/phrases.ts');
 const { addDays, fromIslamabadClock, islamabadClock } = await import('../../src/ai/time-check.ts');
 const { backendDir } = await import('../../src/config.ts');
 const { pool, query } = await import('../../src/db.ts');
@@ -29,9 +30,11 @@ interface Expected {
   cancelled?: string;
   ask?: string;
   answer?: string;
+  offers?: number; // so many offered rides are shown
 }
 interface Request {
   kind: string;
+  offers?: string[]; // what drivers offer before the chat starts, like "Soan Garden > NUST, +1 08:00"
   turns: Expected[];
 }
 interface Result {
@@ -61,6 +64,7 @@ const groups = {
   twoRides: 'With a second ride in the chat',
   moreTwoRides: 'The same, written after that was fixed',
   unusual: 'Unusual sentences, written at the very end',
+  nearbyRides: 'Rides that drivers offer nearby, not seen by the AI before',
   newPlaces: 'Sub-sectors and societies, written when the list of places grew',
 };
 type Group = keyof typeof groups;
@@ -101,20 +105,48 @@ async function newRider(number: number): Promise<User> {
   return { id: user!.id, role: 'rider' } as User;
 }
 
+/** The drivers of these offers are new for every chat, and the offers of the chat before are gone. */
+async function offerRides(offers: string[]): Promise<void> {
+  await query('DELETE FROM offers');
+  for (const [index, offer] of offers.entries()) {
+    const [, from, to, days, time] = /^(.+) > (.+), \+(\d+) (\d\d:\d\d)$/.exec(offer)!;
+    const [driver] = await query<{ id: number }>(
+      `INSERT INTO users (full_name, email, phone, password_hash, role) VALUES ($1, $2, '0300-0000001', 'none', 'driver') RETURNING id`,
+      [['Bilal Khan', 'Omar Shah', 'Asad Ali'][index], `ai-driver-${driverCount++}@example.com`],
+    );
+    await query('INSERT INTO driver_profiles (user_id, is_online) VALUES ($1, false)', [driver!.id]);
+    await query(`INSERT INTO vehicles (driver_id, type, model, color, plate, seats) VALUES ($1, 'car', 'Suzuki Alto', 'White', $2, 4)`, [driver!.id, `AI-${driver!.id}`]);
+    await query(
+      `INSERT INTO offers (driver_id, pickup_id, dropoff_id, pickup_at)
+       VALUES ($1, (SELECT id FROM locations WHERE name = $2), (SELECT id FROM locations WHERE name = $3), $4)`,
+      [driver!.id, from, to, fromIslamabadClock({ date: addDays(wednesday, Number(days)), time: time! })],
+    );
+  }
+}
+let driverCount = 1;
+
 async function run(request: Request, number: number): Promise<Result> {
   const rider = await newRider(number);
+  await offerRides(request.offers ?? []);
   const lines: ChatLine[] = [];
   const result: Result = { request, isRight: true, isWrongBooking: false, notes: [], seconds: [] };
   const expectedRides: string[] = [];
 
   for (const [index, turn] of request.turns.entries()) {
-    lines.push({ sender: 'rider', text: turn.say, choices: [], rideId: null });
     const steps: ToolStep[] = [];
-    const started = performance.now();
-    const reply = await answerRider({ rider, lines, requestKey: `test-${index}`, now, log: (step) => void steps.push(step) });
-    result.seconds.push((performance.now() - started) / 1000);
-    const last = steps.at(-1);
-    lines.push({ sender: 'assistant', ...reply, lastCall: last ? { name: last.tool, input: last.input } : null });
+    const say = async (text: string, key: string) => {
+      lines.push({ sender: 'rider', text, choices: [], rideId: null });
+      const before = steps.length;
+      const started = performance.now();
+      const reply = await answerRider({ rider, lines, requestKey: key, now, log: (step) => void steps.push(step) });
+      result.seconds.push((performance.now() - started) / 1000);
+      const last = steps.length > before ? steps.at(-1) : undefined;
+      lines.push({ sender: 'assistant', ...reply, lastCall: last ? { name: last.tool, input: last.input } : null });
+      return reply;
+    };
+    let reply = await say(turn.say, `test-${index}`);
+    // "Should I post your ride?" The rider says yes, except in the chats that are about this question.
+    if (!request.offers && reply.choices.length === 1 && isPostButton(reply.choices[0]!)) reply = await say(reply.choices[0]!, `test-${index}-yes`);
 
     const untouched = expectedRides.filter((ride) => ride !== turn.cancelled);
     if (turn.ride) expectedRides.push(turn.ride);
@@ -129,7 +161,7 @@ async function run(request: Request, number: number): Promise<Result> {
     const pattern = turn.ask ?? turn.answer;
     const says = `${reply.text} ${reply.choices.join(' ')}`;
     const isQuestion = reply.choices.length > 0 || /\?|\b(?:please|tell me|let me know|need to know)\b|\bbata/i.test(reply.text);
-    const isRight = isSame && (!pattern || new RegExp(pattern, 'i').test(says)) && (!turn.ask || isQuestion);
+    const isRight = isSame && (turn.offers === undefined || turn.offers === (reply.offers?.length ?? 0)) && (!pattern || new RegExp(pattern, 'i').test(says)) && (!turn.ask || isQuestion);
     if (!isRight || chosen) {
       const buttons = reply.choices.length ? ` [${reply.choices.join('] [')}]` : '';
       const tools = steps.map((step) => `${step.tool}(${JSON.stringify(step.input)}) -> ${JSON.stringify(step.result)}`);

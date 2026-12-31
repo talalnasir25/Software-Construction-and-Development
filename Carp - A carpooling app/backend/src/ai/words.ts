@@ -72,9 +72,24 @@ export function isThanks(text: string): boolean {
 export function isYes(text: string): boolean {
   const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
   const yes = /^(?:yes|yeah|yep|yup|ya|ok|okay|sure|ha+n?|ji|jee|theek|thek|thik|bilkul|fine|kardo|krdo)$/;
-  const polite = /^(?:please|pls|plz|book|cancel|it|that|is|do|kar|kr|karo|dein|den|hai|he|good|bhai|yaar|for|tomorrow|kal)$/;
+  const polite = /^(?:please|pls|plz|book|cancel|it|that|is|do|post|kar|kr|karo|dein|den|hai|he|good|bhai|yaar|for|tomorrow|kal)$/;
   return words.length <= 6 && words.some((word) => yes.test(word)) && words.every((word) => yes.test(word) || polite.test(word));
 }
+
+/** A short "no", "nahi ji" or "no thanks", and nothing else. */
+export function isNo(text: string): boolean {
+  const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
+  const no = /^(?:no|nope|nah|na|nahi+n?|nai|mat)$/;
+  const small = /^(?:thanks|thank|you|ji|jee|bhai|yaar|please|pls|plz|post|it|kar|karo|karna|ride|don|t|do|shukriya)$/;
+  return words.length <= 6 && words.some((word) => no.test(word)) && words.every((word) => no.test(word) || small.test(word));
+}
+
+/** "Post a ride from G-11 to NUST": the rider does not want to see other rides first. */
+export const saysPost = contains(/\bpost (?:a|an|my|the|this|it|own|new|ride|kar\w*)\b|\bride post\b/i);
+
+/** "Post my own", and nothing else. */
+export const saysOnlyPost = (text: string): boolean =>
+  /\bpost\b/i.test(text) && (text.toLowerCase().match(/[a-z]+|\d+/g) ?? []).every((word) => /^(?:yes|ha+n|ok|ji|just|please|pls|plz|post|my|own|a|the|it|one|ride|apni|khud|ki|kar|karo|kardo|krdo|do|dein)$/.test(word));
 
 // --------------------------------------------------------- What the AI writes
 

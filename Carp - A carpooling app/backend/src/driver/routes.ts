@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { currentUser, requireLogin } from '../auth/guard.ts';
 import { rules } from '../config.ts';
 import { query } from '../db.ts';
-import { selectRide, type Ride } from '../rides/rides.ts';
+import { gaveBack, selectRide, type Ride } from '../rides/rides.ts';
 import { findUser } from '../users/users.ts';
 
 const onlineInput = z.object({ online: z.boolean('Please choose online or offline.') });
@@ -19,7 +19,7 @@ driverRoutes.put('/driver/online', requireLogin('driver'), async (req, res) => {
   res.json({ user: await findUser(id) });
 });
 
-/** Open requests that this driver could really take: right vehicle, enough seats, no other ride at that time. */
+/** Open requests that this driver could really take: right vehicle, enough seats, no other ride at that time, not cancelled before. */
 driverRoutes.get('/driver/requests', requireLogin('driver'), async (_req, res) => {
   const user = currentUser(res);
   if (!user.isOnline || !user.vehicle) {
@@ -34,6 +34,7 @@ driverRoutes.get('/driver/requests', requireLogin('driver'), async (_req, res) =
          SELECT 1 FROM rides mine WHERE mine.driver_id = $3 AND mine.status IN ('accepted', 'started')
          AND mine.pickup_at > r.pickup_at - make_interval(mins => $5) AND mine.pickup_at < r.pickup_at + make_interval(mins => $5)
        )
+       AND NOT ${gaveBack('$3', 'r.id')}
      ORDER BY r.pickup_at, r.id LIMIT 50`,
     [user.vehicle.type, user.vehicle.seats, user.id, rules.booking.cancelUnacceptedAfterMinutes, rules.drivers.minMinutesBetweenRides],
   );
@@ -41,7 +42,7 @@ driverRoutes.get('/driver/requests', requireLogin('driver'), async (_req, res) =
   const visible = requests.map((ride) => ({
     ...ride,
     commission: null,
-    rider: { id: ride.rider.id, name: ride.rider.name.split(' ')[0], phone: null },
+    rider: { ...ride.rider, name: ride.rider.name.split(' ')[0], phone: null },
   }));
   res.json({ online: true, requests: visible });
 });

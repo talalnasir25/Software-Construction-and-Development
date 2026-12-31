@@ -183,9 +183,10 @@ FormFieldValidator<String> notEmpty(String what) =>
     (value) => (value == null || value.trim().isEmpty) ? 'Please enter $what.' : null;
 
 class PasswordField extends StatefulWidget {
-  const PasswordField({super.key, required this.controller, this.helper, this.onSubmitted});
+  const PasswordField({super.key, required this.controller, this.label = 'Password', this.helper, this.onSubmitted});
 
   final TextEditingController controller;
+  final String label;
   final String? helper;
   final Future<void> Function()? onSubmitted;
 
@@ -201,7 +202,7 @@ class _PasswordFieldState extends State<PasswordField> {
         controller: widget.controller,
         obscureText: _hidden,
         decoration: InputDecoration(
-          labelText: 'Password',
+          labelText: widget.label,
           helperText: widget.helper,
           prefixIcon: const Icon(Icons.lock_outline),
           suffixIcon: IconButton(
@@ -366,4 +367,57 @@ Future<bool> confirmDialog(
     ),
   );
   return answer ?? false;
+}
+
+/// A small form that stays open, with the reason, when saving didn't work.
+class FormDialog extends StatefulWidget {
+  const FormDialog({super.key, required this.title, required this.fields, required this.onSave, this.saveLabel = 'Save'});
+
+  final String title;
+  final List<Widget> fields;
+  final Future<void> Function(AppState app) onSave;
+  final String saveLabel;
+
+  @override
+  State<FormDialog> createState() => _FormDialogState();
+}
+
+class _FormDialogState extends State<FormDialog> {
+  final _form = GlobalKey<FormState>();
+  String? _error;
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _error = null);
+    try {
+      await widget.onSave(AppScope.read(context));
+      if (mounted && ModalRoute.of(context)!.isCurrent) Navigator.pop(context);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
+        title: Text(widget.title),
+        content: SizedBox(
+          width: 380,
+          child: Form(
+            key: _form,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ...widget.fields,
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: Gap.m),
+                  child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          BusyButton(label: widget.saveLabel, onPressed: _save),
+        ],
+      );
 }

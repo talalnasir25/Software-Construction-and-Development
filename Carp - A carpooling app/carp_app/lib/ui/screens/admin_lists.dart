@@ -73,6 +73,7 @@ class _MemberCard extends StatelessWidget {
             StatusPill(isDriver ? 'Driver' : 'Rider', color: isDriver ? context.palette.highlightText : context.colors.primary),
             const SizedBox(height: Gap.s),
             Text('${member.rideCount} ride${member.rideCount == 1 ? '' : 's'}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (user.rating != null) Text('${user.rating}', style: muted),
             if (isDriver) Text(user.isOnline ? 'Online' : 'Offline', style: muted),
           ]),
         ]),

@@ -47,7 +47,7 @@ class DriverRequestsScreen extends StatelessWidget {
                     RideCard(
                       key: ValueKey(ride.id),
                       ride,
-                      person: ride.rider.name,
+                      person: '${ride.rider.name} ${ride.rider.rating ?? '(new)'}',
                       action: BusyButton(label: 'Accept', icon: Icons.check, onPressed: () => _accept(context, ride)),
                     ),
                     const SizedBox(height: Gap.m),

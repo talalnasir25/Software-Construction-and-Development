@@ -3,6 +3,7 @@ import 'dart:math';
 import '../domain/account.dart';
 import '../domain/admin.dart';
 import '../domain/chat.dart';
+import '../domain/offer.dart';
 import '../domain/ride.dart';
 import 'api_client.dart';
 
@@ -41,7 +42,18 @@ extension CarpApi on ApiClient {
 
   Future<RideDetails> rideDetails(int id) async => RideDetails.fromJson(await get('/rides/$id'));
 
+  /// If a driver cancels in time, the ride goes back to "requested" for the other drivers.
   Future<Ride> cancelRide(int id) async => _ride(await post('/rides/$id/cancel'));
+
+  Future<Ride> rateRide(int id, {required int stars, String comment = ''}) async =>
+      _ride(await put('/rides/$id/rating', body: {'stars': stars, 'comment': comment}));
+
+  /// Rides that drivers offer near this route, the next ones first.
+  Future<List<Offer>> offersNear(Place pickup, Place dropoff) async =>
+      _offers(await get('/offers', query: {'pickupId': '${pickup.id}', 'dropoffId': '${dropoff.id}'}));
+
+  Future<Ride> takeOffer(int id, {required int passengers, required String requestKey}) async =>
+      _ride(await post('/offers/$id/take', body: {'passengers': passengers, 'requestKey': requestKey}));
 
   // The chat with the booking agent
   Future<Chat> chat() async {
@@ -68,6 +80,15 @@ extension CarpApi on ApiClient {
 
   Future<Ride> completeRide(int id) async => _ride(await post('/rides/$id/complete'));
 
+  Future<List<Offer>> myOffers() async => _offers(await get('/driver/offers'));
+
+  Future<void> offerRide({required Place pickup, required Place dropoff, required DateTime pickupAt}) => post(
+        '/driver/offers',
+        body: {'pickupId': pickup.id, 'dropoffId': dropoff.id, 'pickupAt': pickupAt.toUtc().toIso8601String()},
+      );
+
+  Future<void> removeOffer(int id) => delete('/driver/offers/$id');
+
   // For the admin
   Future<AdminSummary> adminSummary() async => AdminSummary.fromJson(await get('/admin/summary'));
 
@@ -87,6 +108,9 @@ Ride _ride(Map<String, dynamic> answer) => Ride.fromJson(answer['ride'] as Map<S
 
 List<Ride> _rides(Map<String, dynamic> answer, String name) =>
     [for (final ride in answer[name] as List<dynamic>) Ride.fromJson(ride as Map<String, dynamic>)];
+
+List<Offer> _offers(Map<String, dynamic> answer) =>
+    [for (final offer in answer['offers'] as List<dynamic>) Offer.fromJson(offer as Map<String, dynamic>)];
 
 List<ChatMessage> _messages(Map<String, dynamic> answer) =>
     [for (final message in answer['messages'] as List<dynamic>) ChatMessage.fromJson(message as Map<String, dynamic>)];

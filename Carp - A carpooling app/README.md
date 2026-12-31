@@ -1,6 +1,6 @@
 # Carp
 
-An Android app for booking rides in Islamabad. A rider fills in a form, or just writes "I need a ride from G-11 to COMSATS tomorrow at 8", and an AI agent books the ride. A driver accepts and completes it. An admin sees all users and rides.
+An Android app for booking rides in Islamabad. A rider fills in a form, or just writes "I need a ride from G-11 to COMSATS tomorrow at 8", and an AI agent shows rides that drivers offer nearby, or posts the ride for all drivers. A driver accepts and completes it, and both rate each other. An admin sees all users and rides.
 
 **The PC must be on while the app is used.** The phone only shows the screens. The database, the backend and the AI run on this PC. All data is made up, and no real money is involved.
 
@@ -8,6 +8,7 @@ An Android app for booking rides in Islamabad. A rider fills in a form, or just 
 - [Put the app on your phone](#put-the-app-on-your-phone)
 - [Demo logins](#demo-logins)
 - [Before a demo](#before-a-demo)
+- [Emails and notifications](#emails-and-notifications)
 - [Common problems](#common-problems)
 - [Change something](#change-something)
 - [Demo data and the database](#demo-data-and-the-database)
@@ -90,10 +91,34 @@ New riders and drivers can also sign up in the app.
 
 A tour that shows everything:
 
-1. Log in as rider Ayesha. In **Chat**, write `I need a ride from G-11 to COMSATS tomorrow at 8`, then tap **8:00 AM**.
-2. Try Roman Urdu: `kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log`. Then change it: `6 baje kar do`, and tap **6:00 PM**. Then cancel it: `cancel kar do`.
-3. Log out and log in as driver Kashif. Accept the ride, start it and complete it.
-4. Log in as admin and open **Overview**, **Rides** and **Users**.
+1. Log in as rider Ayesha. In **Chat**, write `I need a ride from G-11 to COMSATS tomorrow at 8`, then tap **8:00 AM**. Drivers already offer rides near this route, so you see them with a phone number. Tap **Take this ride**.
+2. Write `I want to go from PWD to COMSATS`, without a time. The rides of Soan Garden, which is next to PWD, show up too.
+3. Write `F-10 to Saddar tomorrow 9 pm`. Nobody offers that, so Carp asks if it should post your ride. Tap **Yes, post it**.
+4. Try Roman Urdu: `kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log`. Say `haan` to post it. Then change it: `6 baje kar do`, and tap **6:00 PM**. Then cancel it: `cancel kar do`.
+5. Log out and log in as driver Kashif. Accept a ride, start it and complete it. Then rate the rider. In **Offers**, offer a ride of your own.
+6. Log in as admin and open **Overview**, **Rides** and **Users**.
+
+## Emails and notifications
+
+Both are free and off until you set them up, because they need a Google account of yours. Everything else works without them. `start.cmd` shows at the end if they are ready.
+
+**Notifications when the app is closed** (about 10 minutes, no card needed):
+
+1. Open [console.firebase.google.com](https://console.firebase.google.com), log in and create a project. Any name is fine, and Google Analytics can stay off.
+2. Add an app, choose **Android**, and enter the package name `pk.edu.comsats.carp_app`. Tap **Register app** and download `google-services.json`. Skip the steps after that.
+3. Open **Project settings > Service accounts** and choose **Generate new private key**. This downloads a second file.
+4. Move both files into `backend\firebase`. Then run `stop.cmd` and `start.cmd`.
+5. Open the app on the phone, log in and allow notifications. You don't need a new APK.
+
+The second file is a secret key. Git ignores it. Never send it to anyone.
+
+**Emails for "Forgot password"** (about 5 minutes):
+
+1. Use a private Gmail account, not one of a school. Switch on [2-Step Verification](https://myaccount.google.com/security).
+2. Create an [app password](https://myaccount.google.com/apppasswords). Google shows 16 letters.
+3. Open `backend\.env` with Notepad. Write the Gmail address after `MAIL_USER=` and the 16 letters after `MAIL_PASSWORD=`. Then run `stop.cmd` and `start.cmd`.
+
+The demo accounts have no mailbox. For them, the app shows the code on the screen, so you can show "Forgot password" without any setup.
 
 ## Common problems
 
@@ -105,6 +130,9 @@ A tour that shows everything:
 | The phone refuses the APK because the developer is not verified | Install it with a [USB cable](#with-a-usb-cable) |
 | "Chat booking isn't available right now" | Wait 2 minutes after the start. If it stays, close games and heavy programs, then run `stop.cmd` and `start.cmd`. The form always works |
 | The driver sees no requests | Is the switch at the top on? A driver only sees rides that fit the vehicle, and none within an hour of a ride that is already accepted. After a few days, load fresh demo data |
+| No notification arrives | Does `start.cmd` say "Notifications: ready"? Did you allow them on the phone, and log in there? If you closed Carp with **Force stop**, open it once. Xiaomi, Oppo and Vivo phones often need **Autostart** switched on for Carp |
+| The email with the code does not arrive | Look in the spam folder. `start.cmd` says if emails work. After you change your Google password, you need a new app password |
+| The chat shows no nearby rides | A driver has to offer one first, within 2 km of both places. With a time, only rides within 2 hours of it count. Fresh demo data has some for the next two days |
 | "Another program is already using port 3000" | Close that program, or change `PORT` in `backend\.env` |
 | `.\start.cmd internet` shows a message about Cloudflare | Try again later. At home, the normal `start.cmd` works without it |
 | The internet address worked and then stopped | The PC slept, lost its internet or was restarted. Run `.\start.cmd internet` again and scan the new code |
@@ -119,7 +147,7 @@ After a change in the first four rows, run `stop.cmd` and `start.cmd`.
 
 | What | Where |
 |---|---|
-| Fares, commission, cancellation fee, time limits, only COMSATS emails | `backend\config\business-rules.json` |
+| Fares, commission, cancellation fee, time limits, how near a nearby ride is, only COMSATS emails | `backend\config\business-rules.json` |
 | Places | `backend\db\seed\locations.json` |
 | Passwords, port, AI model, AI off (`AI_PROVIDER=off`) | `backend\.env` |
 | What the AI is told | `backend\src\ai\instructions.md` |
@@ -133,7 +161,7 @@ After a change in the first four rows, run `stop.cmd` and `start.cmd`.
 
 | Command | What it does |
 |---|---|
-| `scripts\demo-data.cmd` | Deletes all accounts and rides, then creates 25 riders, 10 drivers with vehicles, 200 past rides and 8 upcoming ones. It asks first |
+| `scripts\demo-data.cmd` | Deletes all accounts and rides, then creates 25 riders, 10 drivers with vehicles, 200 past rides with ratings, 8 upcoming ones and 9 offered ones. It asks first |
 | `scripts\demo-data.cmd dump` | Saves the demo data as `backend\db\dump\carp-demo-data.sql` |
 
 To load the dump into a new, empty database called `carp_copy`, run this in PowerShell in this folder, while Carp is running. The password is next to `PGPASSWORD` in `backend\.env`.
@@ -155,8 +183,9 @@ To look at the real data, for example at the newest rides:
 | Command | What it does |
 |---|---|
 | `scripts\build-apk.cmd` | Builds the app and saves it as `D:\SCD-Mobile-App\APK\Carp.apk`. Takes 1 to 5 minutes. Run `stop.cmd` first, because it needs a lot of memory |
-| `npm test` in `backend` | 128 tests of the backend. They use their own database. Carp must be running. Close games first, because they can make a test run out of time |
-| `npm run test:ai` in `backend` | Sends 173 chats to the real AI and saves the result in `docs\ai-test`. Takes about 10 minutes |
+| `npm test` in `backend` | 174 tests of the backend. They use their own database. Carp must be running. Close games first, because they can make a test run out of time |
+| `flutter test` in `carp_app` | 8 tests of the newest screens, with a pretend backend. Run `. D:\SCD-Mobile-App\tools\env.ps1` first |
+| `npm run test:ai` in `backend` | Sends 181 chats to the real AI and saves the result in `docs\ai-test`. Takes about 10 minutes |
 
 **Keep a copy of `tools\signing` and `carp_app\android\key.properties`.** They sign the APK. Without them, a new version can't be installed over the old one.
 
@@ -164,9 +193,9 @@ To look at the real data, for example at the newest rides:
 
 You need Windows 11, 16 GB of memory and about 12 GB of free space, or 30 GB if you also want to build the APK there. The AI model needs a graphics card with 8 GB. Without one, set `AI_PROVIDER=off` in `backend\.env` and use the form.
 
-1. Create a folder, for example `D:\SCD-Mobile-App`, and copy the folder `code` of this PC into it, for example with a USB stick. Once the branch `ride-booking` is on GitHub, you can clone it instead:
+1. Create a folder, for example `D:\SCD-Mobile-App`, and copy the folder `code` of this PC into it, for example with a USB stick. Or clone it from GitHub:
    ```
-   git clone -b ride-booking https://github.com/talalnasir25/Software-Construction-and-Development D:\SCD-Mobile-App\code
+   git clone https://github.com/talalnasir25/Software-Construction-and-Development D:\SCD-Mobile-App\code
    ```
 2. Install [Node.js 24](https://nodejs.org) or newer.
 3. Create the folder `D:\SCD-Mobile-App\tools` and put these programs into it. The first two are needed.

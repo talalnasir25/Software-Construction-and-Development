@@ -29,6 +29,7 @@ class CarpApp extends StatelessWidget {
         builder: (context, _) => MaterialApp(
           title: 'Carp',
           navigatorKey: state.navigator,
+          scaffoldMessengerKey: state.messenger,
           debugShowCheckedModeBanner: false,
           theme: buildTheme(Brightness.light),
           darkTheme: buildTheme(Brightness.dark),

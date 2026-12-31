@@ -1,6 +1,7 @@
 // The sentences that the backend writes itself, in English and Roman Urdu. The important
 // ones ("booked", "8 AM or 8 PM?") never come from the AI, so they are always true.
 
+import type { Offer, OfferNearby } from '../offers/offers.ts';
 import type { Ride } from '../rides/rides.ts';
 import { islamabadClock } from './time-check.ts';
 
@@ -36,11 +37,13 @@ function whenText(moment: Date, language: Language, now = new Date()): string {
 }
 
 /** "G-11 Markaz to NUST, tomorrow (Fri 1 Jan) at 8:00 AM" */
-export const routeText = ({ pickup, dropoff, pickupAt }: Ride, language: Language): string =>
+export const routeText = ({ pickup, dropoff, pickupAt }: Pick<Ride, 'pickup' | 'dropoff' | 'pickupAt'>, language: Language): string =>
   `${pickup.name} ${language === 'urdu' ? 'se' : 'to'} ${dropoff.name}, ${whenText(pickupAt, language)}`;
 
+type Wanted = Pick<Ride, 'pickup' | 'dropoff' | 'pickupAt' | 'passengers' | 'vehicleType' | 'estimatedFare'>;
+
 /** One line with everything about a ride. */
-export function rideText(ride: Ride, language: Language): string {
+export function rideText(ride: Wanted, language: Language): string {
   const people = `${ride.passengers} passenger${ride.passengers === 1 ? '' : 's'}`;
   return `${routeText(ride, language)}, ${people}, ${ride.vehicleType}, ${language === 'urdu' ? 'taqreeban' : 'about'} ${rupees(ride.estimatedFare)}`;
 }
@@ -59,6 +62,14 @@ const list = (title: string, rides: Ride[], language: Language): string =>
 export const cancelButton = (ride: Ride, fee: number, language: Language): string =>
   `Cancel ${routeText(ride, language)}${fee ? ` (${rupees(fee)})` : ''}`;
 
+/** The button that takes exactly this offer. */
+export const takeButton = (offer: Offer, language: Language): string =>
+  language === 'urdu' ? `${offer.driver.name} ki ride lo: ${routeText(offer, language)}` : `Take ${offer.driver.name}'s ride: ${routeText(offer, language)}`;
+
+const postButtons = { alone: { english: 'Yes, post it', urdu: 'Haan, post kar do' }, besideOffers: { english: 'Post my own ride', urdu: 'Apni ride post karo' } };
+export const postButton = (language: Language, hasOffers: boolean): string => postButtons[hasOffers ? 'besideOffers' : 'alone'][language];
+export const isPostButton = (text: string): boolean => Object.values(postButtons).some((button) => Object.values(button).includes(text));
+
 function partOfDay(hour: number): string {
   if (hour < 4 || hour >= 20) return 'raat';
   if (hour < 12) return 'subah';
@@ -75,6 +86,33 @@ export const phrases = {
     english: `Your ride is booked: ${rideText(ride, 'english')}.${driversFree ? '' : noDriverFree.english}`,
     urdu: `Aap ki ride book ho gayi: ${rideText(ride, 'urdu')}.${driversFree ? '' : noDriverFree.urdu}`,
   }),
+  offersFound: (from: string, to: string, offers: OfferNearby[]) => {
+    const isExact = offers.some((offer) => offer.pickupKm === 0 && offer.dropoffKm === 0);
+    const count = offers.length;
+    return {
+      english:
+        `${isExact ? '' : `No driver offers a ride exactly from ${from} to ${to}, but `}${count} ${isExact ? '' : 'nearby '}` +
+        `${count === 1 ? 'ride goes' : 'rides go'} ${isExact ? `from ${from} to ${to}, or close to it` : 'close to it'}. ` +
+        'You can call the driver first. Take one, or post your own ride.',
+      urdu:
+        `${isExact ? `${from} se ${to}` : `Bilkul ${from} se ${to} koi ride nahi, lekin us ke qareeb`} ${count} ride mil gayi. ` +
+        'Pehle driver ko call kar sakte hain. Koi ride chun lein, ya apni ride post karein.',
+    };
+  },
+  shouldPost: (ride: Wanted) => ({
+    english: `No driver offers a ride near this route at that time. Should I post your ride: ${rideText(ride, 'english')}?`,
+    urdu: `Is waqt is raaste ke qareeb koi ride nahi mili. Kya aap ki ride post kar doon: ${rideText(ride, 'urdu')}?`,
+  }),
+  shouldPostRoute: (from: string, to: string) => ({
+    english: `No driver offers a ride near this route yet. Should I post your ride from ${from} to ${to}? If yes, what time should the driver pick you up?`,
+    urdu: `Is raaste ke qareeb abhi koi ride nahi mili. Kya ${from} se ${to} aap ki ride post kar doon? Agar haan, to driver kitne baje lene aaye?`,
+  }),
+  notPosted: () => ({ english: 'OK, nothing is booked.', urdu: 'Theek hai, kuch book nahi hua.' }),
+  offerTaken: (ride: Ride) => ({
+    english: `Your ride is booked: ${rideText(ride, 'english')}, ${driverText(ride, 'english')}.`,
+    urdu: `Aap ki ride book ho gayi: ${rideText(ride, 'urdu')}, ${driverText(ride, 'urdu')}.`,
+  }),
+  offerGone: () => ({ english: 'Sorry, this ride is not available any more. ', urdu: 'Maazrat, yeh ride ab available nahi rahi. ' }),
   changed: (ride: Ride, driversFree: number) => ({
     english: `Your ride is changed: ${rideText(ride, 'english')}.${driversFree ? '' : noDriverFree.english}`,
     urdu: `Aap ki ride badal di gayi: ${rideText(ride, 'urdu')}.${driversFree ? '' : noDriverFree.urdu}`,

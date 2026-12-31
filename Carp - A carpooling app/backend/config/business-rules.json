@@ -23,6 +23,11 @@
     "minMinutesBetweenRides": 60
   },
 
+  "nearbyRides": {
+    "maxDistanceKm": 2,
+    "maxMinutesApart": 120
+  },
+
   "signup": {
     "onlyEmailDomain": ""
   }

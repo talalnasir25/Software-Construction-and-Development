@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict pri5jkgVO9BWS6Yatv52ORnn0n1rBaYdkdgZT4FDTlFLHoUcfZDgpBGiu0GZOMR
+\restrict 0ewuFETbDhlhah6qf5N5ciIt1KkSVhf14cbHfg4uXTBhW3bP8lnP4ZbmSSxWJga
 
 -- Dumped from database version 18.7
 -- Dumped by pg_dump version 18.7
@@ -62,6 +62,7 @@ CREATE TABLE public.ai_messages (
     request_key text,
     answers integer,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    offers jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT ai_messages_sender_check CHECK ((sender = ANY (ARRAY['rider'::text, 'assistant'::text])))
 );
 
@@ -156,6 +157,80 @@ ALTER TABLE public.locations ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     NO MINVALUE
     NO MAXVALUE
     CACHE 1
+);
+
+
+--
+-- Name: offers; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.offers (
+    id integer NOT NULL,
+    driver_id integer NOT NULL,
+    pickup_id integer NOT NULL,
+    dropoff_id integer NOT NULL,
+    pickup_at timestamp with time zone NOT NULL,
+    withdrawn_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT offers_different_places CHECK ((pickup_id <> dropoff_id))
+);
+
+
+--
+-- Name: offers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.offers ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.offers_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: password_resets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.password_resets (
+    id integer NOT NULL,
+    user_id integer NOT NULL,
+    code_hash text NOT NULL,
+    tries integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: password_resets_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.password_resets ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.password_resets_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: ratings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ratings (
+    ride_id integer NOT NULL,
+    rated_by integer NOT NULL,
+    rated_user integer NOT NULL,
+    stars integer NOT NULL,
+    comment text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ratings_not_yourself CHECK ((rated_by <> rated_user)),
+    CONSTRAINT ratings_stars_check CHECK (((stars >= 1) AND (stars <= 5)))
 );
 
 
@@ -260,7 +335,8 @@ CREATE TABLE public.sessions (
     user_id integer NOT NULL,
     token_hash text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    expires_at timestamp with time zone NOT NULL
+    expires_at timestamp with time zone NOT NULL,
+    push_id text
 );
 
 
@@ -276,6 +352,18 @@ ALTER TABLE public.sessions ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     NO MAXVALUE
     CACHE 1
 );
+
+
+--
+-- Name: user_ratings; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.user_ratings AS
+ SELECT rated_user AS user_id,
+    round(avg(stars), 1) AS average,
+    count(*) AS count
+   FROM public.ratings
+  GROUP BY rated_user;
 
 
 --
@@ -354,7 +442,7 @@ COPY public.ai_conversations (id, rider_id, created_at) FROM stdin;
 -- Data for Name: ai_messages; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.ai_messages (id, conversation_id, sender, text, choices, ride_id, request_key, answers, created_at) FROM stdin;
+COPY public.ai_messages (id, conversation_id, sender, text, choices, ride_id, request_key, answers, created_at, offers) FROM stdin;
 \.
 
 
@@ -1149,6 +1237,286 @@ COPY public.locations (id, name, area, city, latitude, longitude) FROM stdin;
 
 
 --
+-- Data for Name: offers; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.offers (id, driver_id, pickup_id, dropoff_id, pickup_at, withdrawn_at, created_at) FROM stdin;
+1	28	254	165	2027-01-01 08:00:00+05	\N	2026-12-31 20:33:23.697066+05
+2	29	207	201	2027-01-01 09:00:00+05	\N	2026-12-31 20:33:23.697066+05
+3	26	85	165	2027-01-01 08:30:00+05	\N	2026-12-31 20:33:23.697066+05
+4	31	80	166	2027-01-01 08:00:00+05	\N	2026-12-31 20:33:23.697066+05
+5	30	267	162	2027-01-01 08:00:00+05	\N	2026-12-31 20:33:23.697066+05
+6	32	165	254	2027-01-01 17:00:00+05	\N	2026-12-31 20:33:23.697066+05
+7	27	165	85	2027-01-01 17:00:00+05	\N	2026-12-31 20:33:23.697066+05
+8	28	254	165	2027-01-02 08:00:00+05	\N	2026-12-31 20:33:23.697066+05
+9	29	44	167	2027-01-02 08:30:00+05	\N	2026-12-31 20:33:23.697066+05
+\.
+
+
+--
+-- Data for Name: password_resets; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.password_resets (id, user_id, code_hash, tries, created_at, expires_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: ratings; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.ratings (ride_id, rated_by, rated_user, stars, comment, created_at) FROM stdin;
+200	5	32	5	Very polite	2026-12-30 19:59:21.428+05
+200	32	5	5	\N	2026-12-30 20:13:21.428+05
+199	34	2	4	\N	2026-12-30 16:55:17.142+05
+197	32	11	5	\N	2026-12-29 20:15:42.857+05
+198	33	14	5	\N	2026-12-29 17:01:00+05
+196	2	30	5	\N	2026-12-29 11:59:55.714+05
+196	30	2	5	\N	2026-12-29 11:41:55.714+05
+193	3	34	5	Very polite	2026-12-28 09:04:00+05
+193	34	3	5	\N	2026-12-28 09:27:00+05
+190	20	30	4	Very polite	2026-12-27 19:27:47.142+05
+190	30	20	5	\N	2026-12-27 19:31:47.142+05
+192	9	33	5	Knew a faster way	2026-12-27 18:37:51.428+05
+192	33	9	5	\N	2026-12-27 18:46:51.428+05
+189	10	32	5	\N	2026-12-27 09:42:17.142+05
+191	19	35	5	Clean car, safe driving	2026-12-27 09:06:00+05
+191	35	19	5	\N	2026-12-27 10:20:00+05
+187	32	1	4	\N	2026-12-26 13:32:42.857+05
+186	28	2	5	\N	2026-12-26 08:17:55.714+05
+181	3	27	5	\N	2026-12-24 08:57:21.428+05
+180	15	35	5	Clean car, safe driving	2026-12-23 23:40:00+05
+179	1	32	5	\N	2026-12-23 16:28:17.142+05
+178	13	34	5	\N	2026-12-23 10:45:42.857+05
+178	34	13	4	\N	2026-12-23 11:00:42.857+05
+177	2	27	5	\N	2026-12-23 09:52:00+05
+177	27	2	5	\N	2026-12-23 10:18:00+05
+176	12	35	5	Clean car, safe driving	2026-12-23 09:43:25.714+05
+176	35	12	5	\N	2026-12-23 08:57:25.714+05
+173	26	3	5	\N	2026-12-22 22:35:17.142+05
+175	1	27	3	\N	2026-12-22 17:30:38.571+05
+175	27	1	5	\N	2026-12-22 17:12:38.571+05
+172	31	25	5	\N	2026-12-22 18:12:55.714+05
+174	17	30	5	\N	2026-12-22 18:08:51.428+05
+174	30	17	5	\N	2026-12-22 18:11:51.428+05
+171	2	31	5	\N	2026-12-22 09:14:00+05
+171	31	2	5	\N	2026-12-22 08:54:00+05
+169	21	33	5	\N	2026-12-21 18:08:55.714+05
+169	33	21	5	\N	2026-12-21 17:17:55.714+05
+168	1	33	5	Very polite	2026-12-21 10:48:47.142+05
+168	33	1	4	\N	2026-12-21 11:59:47.142+05
+166	1	35	5	On time and friendly	2026-12-20 22:26:38.571+05
+167	1	32	5	Very polite	2026-12-20 19:07:00+05
+167	32	1	5	\N	2026-12-20 20:06:00+05
+165	1	35	5	Very polite	2026-12-20 12:34:00+05
+165	35	1	5	Very polite	2026-12-20 11:30:00+05
+163	9	35	5	\N	2026-12-19 20:01:08.571+05
+163	35	9	5	\N	2026-12-19 20:15:08.571+05
+164	6	32	3	\N	2026-12-19 16:48:12.857+05
+164	32	6	3	\N	2026-12-19 17:13:12.857+05
+161	13	31	5	\N	2026-12-19 17:02:38.571+05
+161	31	13	5	\N	2026-12-19 16:21:38.571+05
+162	32	2	5	\N	2026-12-19 12:01:04.285+05
+160	22	35	5	Clean car, safe driving	2026-12-19 11:01:34.285+05
+160	35	22	5	Paid the exact amount	2026-12-19 10:27:34.285+05
+157	14	27	3	Was on the phone while driving	2026-12-18 12:40:00+05
+158	6	28	5	\N	2026-12-18 12:09:51.428+05
+158	28	6	4	\N	2026-12-18 11:57:51.428+05
+155	24	30	3	\N	2026-12-17 22:52:21.428+05
+155	30	24	3	I had to wait 10 minutes	2026-12-17 22:08:21.428+05
+152	13	29	5	Knew a faster way	2026-12-17 12:30:21.428+05
+152	29	13	5	Very polite	2026-12-17 12:46:21.428+05
+153	4	28	5	\N	2026-12-17 09:19:12.857+05
+153	28	4	5	Was ready on time	2026-12-17 08:48:12.857+05
+150	19	30	5	Clean car, safe driving	2026-12-16 18:40:55.714+05
+150	30	19	5	\N	2026-12-16 18:16:55.714+05
+151	23	26	5	\N	2026-12-16 16:25:08.571+05
+151	26	23	4	\N	2026-12-16 16:55:08.571+05
+148	15	31	5	\N	2026-12-16 12:36:55.714+05
+147	2	31	4	\N	2026-12-15 12:29:30+05
+147	31	2	3	\N	2026-12-15 12:26:30+05
+146	1	34	5	\N	2026-12-15 11:25:00+05
+146	34	1	5	\N	2026-12-15 11:48:00+05
+145	2	30	3	Came 10 minutes late	2026-12-14 08:53:00+05
+145	30	2	5	\N	2026-12-14 09:22:00+05
+143	10	33	5	Knew a faster way	2026-12-13 21:39:55.714+05
+143	33	10	4	\N	2026-12-13 22:06:55.714+05
+144	1	30	2	Came 10 minutes late	2026-12-13 17:08:25.714+05
+144	30	1	5	\N	2026-12-13 17:14:25.714+05
+139	25	31	3	\N	2026-12-12 11:34:25.714+05
+139	31	25	3	\N	2026-12-12 11:40:25.714+05
+138	16	30	3	Was on the phone while driving	2026-12-12 10:50:55.714+05
+136	2	33	5	\N	2026-12-11 12:28:21.428+05
+136	33	2	5	\N	2026-12-11 12:11:21.428+05
+134	21	32	4	Clean car, safe driving	2026-12-10 21:34:25.714+05
+134	32	21	5	\N	2026-12-10 21:58:25.714+05
+133	1	29	5	\N	2026-12-10 20:00:21.428+05
+133	29	1	5	Paid the exact amount	2026-12-10 21:04:21.428+05
+131	35	6	5	\N	2026-12-10 11:34:47.142+05
+132	1	32	5	\N	2026-12-10 08:55:00+05
+132	32	1	5	\N	2026-12-10 08:36:00+05
+130	30	13	4	\N	2026-12-09 22:05:08.571+05
+129	25	34	5	Clean car, safe driving	2026-12-09 09:28:42.857+05
+129	34	25	4	\N	2026-12-09 08:59:42.857+05
+127	5	33	5	On time and friendly	2026-12-08 23:16:42.857+05
+127	33	5	5	\N	2026-12-08 23:47:42.857+05
+126	9	26	3	\N	2026-12-08 10:09:21.428+05
+126	26	9	5	\N	2026-12-08 09:51:21.428+05
+123	7	32	5	On time and friendly	2026-12-07 16:55:30+05
+120	30	24	5	\N	2026-12-07 12:55:47.142+05
+119	2	35	5	\N	2026-12-06 11:01:38.571+05
+119	35	2	3	I had to wait 10 minutes	2026-12-06 10:30:38.571+05
+116	10	32	5	Very polite	2026-12-05 11:11:04.285+05
+116	32	10	5	\N	2026-12-05 11:37:04.285+05
+115	19	34	2	\N	2026-12-05 11:23:38.571+05
+114	5	33	5	\N	2026-12-05 09:31:42.857+05
+118	30	16	5	\N	2026-12-05 09:52:12.857+05
+110	16	28	5	Helped with my bags	2026-12-04 12:09:51.428+05
+111	11	28	4	On time and friendly	2026-12-04 09:35:21.428+05
+111	28	11	5	\N	2026-12-04 08:56:21.428+05
+112	33	16	5	\N	2026-12-04 08:52:12.857+05
+109	28	2	5	\N	2026-12-03 18:36:17.142+05
+108	29	22	5	\N	2026-12-03 12:26:04.285+05
+106	5	30	4	\N	2026-12-03 11:33:00+05
+107	1	35	5	\N	2026-12-03 12:32:34.285+05
+107	35	1	5	Very polite	2026-12-03 13:27:34.285+05
+105	34	2	5	\N	2026-12-02 22:19:12.857+05
+104	30	22	2	\N	2026-12-02 12:56:04.285+05
+103	14	34	4	\N	2026-12-02 10:46:00+05
+103	34	14	5	\N	2026-12-02 10:47:00+05
+98	24	29	5	\N	2026-11-30 09:43:25.714+05
+98	29	24	5	\N	2026-11-30 08:19:25.714+05
+99	4	29	5	\N	2026-11-29 22:40:38.571+05
+99	29	4	5	\N	2026-11-29 22:40:38.571+05
+97	3	33	3	Was on the phone while driving	2026-11-29 22:16:42.857+05
+96	11	35	5	\N	2026-11-29 12:00:55.714+05
+96	35	11	4	\N	2026-11-29 12:50:55.714+05
+94	29	23	5	\N	2026-11-29 11:51:55.714+05
+95	12	28	5	Helped with my bags	2026-11-29 10:19:51.428+05
+95	28	12	4	\N	2026-11-29 10:55:51.428+05
+93	22	35	5	Clean car, safe driving	2026-11-28 19:33:38.571+05
+93	35	22	5	\N	2026-11-28 18:51:38.571+05
+92	33	10	2	\N	2026-11-28 10:15:30+05
+90	19	26	5	\N	2026-11-28 10:10:04.285+05
+91	2	28	5	\N	2026-11-28 09:35:21.428+05
+88	3	30	5	\N	2026-11-27 18:45:04.285+05
+88	30	3	5	\N	2026-11-27 19:46:04.285+05
+89	1	35	5	\N	2026-11-27 17:00:00+05
+89	35	1	5	\N	2026-11-27 17:23:00+05
+86	9	34	5	Knew a faster way	2026-11-27 10:43:04.285+05
+86	34	9	2	\N	2026-11-27 10:38:04.285+05
+87	35	16	4	\N	2026-11-27 10:30:38.571+05
+85	17	26	2	Drove too fast	2026-11-26 21:10:21.428+05
+83	25	31	3	\N	2026-11-26 18:38:38.571+05
+83	31	25	4	\N	2026-11-26 18:14:38.571+05
+84	32	6	4	\N	2026-11-26 12:22:55.714+05
+81	15	26	5	\N	2026-11-26 13:16:21.428+05
+81	26	15	3	\N	2026-11-26 12:18:21.428+05
+80	2	26	3	Came 10 minutes late	2026-11-26 09:16:00+05
+78	25	29	5	\N	2026-11-25 12:09:00+05
+78	29	25	4	\N	2026-11-25 13:03:00+05
+76	11	34	5	\N	2026-11-24 21:58:38.571+05
+76	34	11	5	Paid the exact amount	2026-11-24 22:10:38.571+05
+75	1	26	5	Clean car, safe driving	2026-11-24 09:15:38.571+05
+75	26	1	5	\N	2026-11-24 08:43:38.571+05
+73	19	32	5	Clean car, safe driving	2026-11-22 11:38:21.428+05
+73	32	19	5	Very polite	2026-11-22 11:24:21.428+05
+72	1	35	4	Very polite	2026-11-21 20:51:55.714+05
+72	35	1	5	\N	2026-11-21 20:54:55.714+05
+71	5	30	3	Drove too fast	2026-11-21 11:46:00+05
+71	30	5	5	\N	2026-11-21 11:47:00+05
+70	4	34	5	Helped with my bags	2026-11-21 08:40:00+05
+70	34	4	5	\N	2026-11-21 07:42:00+05
+69	2	27	5	\N	2026-11-20 22:04:00+05
+69	27	2	4	Very polite	2026-11-20 23:22:00+05
+68	10	26	5	Clean car, safe driving	2026-11-20 18:34:25.714+05
+68	26	10	5	Paid the exact amount	2026-11-20 18:22:25.714+05
+67	3	29	5	Helped with my bags	2026-11-20 09:40:47.142+05
+67	29	3	5	\N	2026-11-20 09:49:47.142+05
+66	32	15	5	\N	2026-11-19 19:56:17.142+05
+64	9	32	5	\N	2026-11-19 15:53:12.857+05
+64	32	9	4	\N	2026-11-19 16:13:12.857+05
+65	2	34	5	Knew a faster way	2026-11-19 11:37:38.571+05
+62	21	31	5	Very polite	2026-11-18 20:10:00+05
+61	5	33	5	\N	2026-11-18 17:55:08.571+05
+61	33	5	5	Paid the exact amount	2026-11-18 17:00:08.571+05
+59	7	28	5	\N	2026-11-18 12:46:17.142+05
+59	28	7	5	\N	2026-11-18 12:51:17.142+05
+60	1	34	5	\N	2026-11-18 10:33:00+05
+60	34	1	5	\N	2026-11-18 10:54:00+05
+57	32	9	5	\N	2026-11-17 10:37:21.428+05
+58	1	30	5	\N	2026-11-17 10:34:21.428+05
+58	30	1	3	\N	2026-11-17 09:31:21.428+05
+54	1	28	5	\N	2026-11-16 12:20:21.428+05
+54	28	1	2	\N	2026-11-16 12:21:21.428+05
+55	26	7	5	\N	2026-11-16 11:38:42.857+05
+53	30	8	3	The pickup point was hard to find	2026-11-16 12:31:21.428+05
+52	10	28	5	\N	2026-11-15 20:27:38.571+05
+52	28	10	2	I had to wait 10 minutes	2026-11-15 21:09:38.571+05
+51	2	33	5	\N	2026-11-15 13:17:55.714+05
+51	33	2	5	\N	2026-11-15 13:28:55.714+05
+50	25	33	5	\N	2026-11-15 09:08:12.857+05
+50	33	25	5	\N	2026-11-15 10:05:12.857+05
+46	17	30	2	Came 10 minutes late	2026-11-13 21:29:12.857+05
+44	1	33	5	Clean car, safe driving	2026-11-13 20:34:51.428+05
+44	33	1	3	\N	2026-11-13 20:15:51.428+05
+48	1	33	5	\N	2026-11-13 13:38:00+05
+45	26	4	5	Paid the exact amount	2026-11-13 11:10:38.571+05
+47	8	30	5	On time and friendly	2026-11-13 10:44:17.142+05
+47	30	8	5	\N	2026-11-13 09:39:17.142+05
+42	2	27	5	Helped with my bags	2026-11-13 07:48:38.571+05
+42	27	2	5	\N	2026-11-13 07:37:38.571+05
+41	21	35	5	\N	2026-11-12 22:54:00+05
+41	35	21	5	\N	2026-11-12 23:03:00+05
+39	8	28	5	Helped with my bags	2026-11-11 20:55:21.428+05
+39	28	8	4	\N	2026-11-11 20:57:21.428+05
+37	7	31	5	Knew a faster way	2026-11-11 12:34:51.428+05
+37	31	7	4	Paid the exact amount	2026-11-11 12:22:51.428+05
+38	33	24	5	Very polite	2026-11-11 11:58:17.142+05
+36	22	31	5	Helped with my bags	2026-11-10 22:15:55.714+05
+36	31	22	5	\N	2026-11-10 22:08:55.714+05
+35	2	30	4	\N	2026-11-10 21:37:30+05
+35	30	2	5	\N	2026-11-10 21:15:30+05
+32	1	26	5	\N	2026-11-10 12:40:34.285+05
+32	26	1	4	\N	2026-11-10 12:19:34.285+05
+33	15	34	5	\N	2026-11-10 11:45:08.571+05
+30	30	21	5	\N	2026-11-09 23:24:17.142+05
+29	20	35	5	\N	2026-11-09 23:09:21.428+05
+28	24	30	5	\N	2026-11-09 12:57:38.571+05
+27	18	35	4	Helped with my bags	2026-11-09 11:04:34.285+05
+27	35	18	4	\N	2026-11-09 11:30:34.285+05
+26	35	5	5	\N	2026-11-08 19:22:51.428+05
+24	24	30	5	Helped with my bags	2026-11-08 12:53:25.714+05
+24	30	24	4	\N	2026-11-08 12:52:25.714+05
+22	33	12	3	\N	2026-11-07 20:54:30+05
+21	10	27	5	\N	2026-11-07 10:58:51.428+05
+21	27	10	5	\N	2026-11-07 12:15:51.428+05
+19	17	30	4	\N	2026-11-07 09:59:51.428+05
+19	30	17	5	Very polite	2026-11-07 10:04:51.428+05
+20	28	5	5	\N	2026-11-07 09:59:21.428+05
+14	19	30	5	Very polite	2026-11-06 18:48:00+05
+14	30	19	5	\N	2026-11-06 18:37:00+05
+17	8	33	5	Very polite	2026-11-06 17:01:38.571+05
+15	10	33	5	\N	2026-11-06 08:17:38.571+05
+15	33	10	5	Was ready on time	2026-11-06 09:28:38.571+05
+12	21	32	4	Helped with my bags	2026-11-05 11:27:08.571+05
+12	32	21	5	\N	2026-11-05 11:19:08.571+05
+11	28	17	4	\N	2026-11-04 18:56:38.571+05
+9	6	28	5	\N	2026-11-04 09:04:08.571+05
+9	28	6	5	\N	2026-11-04 09:05:08.571+05
+8	33	9	5	\N	2026-11-03 23:22:51.428+05
+7	14	27	4	Knew a faster way	2026-11-03 11:27:17.142+05
+7	27	14	3	I had to wait 10 minutes	2026-11-03 11:50:17.142+05
+6	17	26	3	\N	2026-11-03 09:50:34.285+05
+6	26	17	5	\N	2026-11-03 10:00:34.285+05
+4	22	28	3	\N	2026-11-03 10:01:34.285+05
+4	28	22	5	\N	2026-11-03 10:23:34.285+05
+2	6	30	4	Knew a faster way	2026-11-02 23:20:17.142+05
+2	30	6	5	Paid the exact amount	2026-11-02 22:11:17.142+05
+\.
+
+
+--
 -- Data for Name: ride_events; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -1881,16 +2249,16 @@ COPY public.ride_events (id, ride_id, from_status, to_status, changed_by, create
 726	200	requested	accepted	32	2026-12-30 10:27:48.946+05
 727	200	accepted	started	32	2026-12-30 19:02:00+05
 728	200	started	completed	32	2026-12-30 19:50:21.428+05
-729	201	\N	requested	13	2026-12-31 16:27:36+05
-730	202	\N	requested	1	2026-12-31 16:28:36+05
-731	202	requested	accepted	26	2026-12-31 16:35:02.937+05
-732	203	\N	requested	8	2026-12-31 16:30:36+05
-733	204	\N	requested	16	2026-12-31 16:40:36+05
-734	205	\N	requested	19	2026-12-31 16:52:36+05
-735	206	\N	requested	10	2026-12-31 16:58:36+05
-736	207	\N	requested	2	2026-12-31 17:00:36+05
-737	207	requested	accepted	27	2026-12-31 17:01:40.768+05
-738	208	\N	requested	5	2026-12-31 17:03:36+05
+729	201	\N	requested	13	2026-12-31 19:43:23.77+05
+730	202	\N	requested	1	2026-12-31 19:44:23.77+05
+731	202	requested	accepted	26	2026-12-31 19:50:50.495+05
+732	203	\N	requested	8	2026-12-31 19:46:23.77+05
+733	204	\N	requested	16	2026-12-31 19:56:23.77+05
+734	205	\N	requested	19	2026-12-31 20:08:23.77+05
+735	206	\N	requested	10	2026-12-31 20:14:23.77+05
+736	207	\N	requested	2	2026-12-31 20:16:23.77+05
+737	207	requested	accepted	27	2026-12-31 20:17:28.435+05
+738	208	\N	requested	5	2026-12-31 20:19:23.77+05
 \.
 
 
@@ -2099,14 +2467,14 @@ COPY public.rides (id, rider_id, driver_id, vehicle_id, pickup_id, dropoff_id, p
 198	14	33	8	165	204	2026-12-29 16:10:00+05	2	car	4.2	360	360	36	0	completed	form	demo-1798527180000-1798542600000	\N	2026-12-29 11:53:00+05	2026-12-29 16:32:00+05
 199	2	34	9	171	125	2026-12-30 16:25:00+05	1	bike	7.6	228	228	23	0	completed	ai	demo-1798580160000-1798629900000	\N	2026-12-30 02:36:00+05	2026-12-30 16:50:17.142+05
 200	5	32	7	167	13	2026-12-30 19:05:00+05	2	car	20.7	1185	1185	119	0	completed	ai	demo-1798593600000-1798639500000	\N	2026-12-30 06:20:00+05	2026-12-30 19:50:21.428+05
-201	13	\N	\N	75	174	2027-01-01 11:00:00+05	1	bike	3.1	129	\N	\N	0	requested	form	demo-1798716456000-1798783200000	\N	2026-12-31 16:27:36+05	2026-12-31 16:27:36+05
-202	1	26	1	44	177	2027-01-01 17:00:00+05	2	car	4.8	390	\N	\N	0	accepted	form	demo-1798716516000-1798804800000	\N	2026-12-31 16:28:36+05	2026-12-31 16:35:02.937+05
-203	8	\N	\N	13	167	2026-12-31 20:20:00+05	1	bike	20.7	516	\N	\N	0	requested	ai	demo-1798716636000-1798730400000	\N	2026-12-31 16:30:36+05	2026-12-31 16:30:36+05
-204	16	\N	\N	204	165	2027-01-01 13:00:00+05	2	car	4.2	360	\N	\N	0	requested	ai	demo-1798717236000-1798790400000	\N	2026-12-31 16:40:36+05	2026-12-31 16:40:36+05
-205	19	\N	\N	208	34	2027-01-01 19:00:00+05	4	car	30.5	1675	\N	\N	0	requested	form	demo-1798717956000-1798812000000	\N	2026-12-31 16:52:36+05	2026-12-31 16:52:36+05
-206	10	\N	\N	266	195	2027-01-01 06:00:00+05	3	car	35.7	1935	\N	\N	0	requested	ai	demo-1798718316000-1798765200000	\N	2026-12-31 16:58:36+05	2026-12-31 16:58:36+05
-207	2	27	2	122	166	2027-01-01 09:30:00+05	1	bike	10.5	291	\N	\N	0	accepted	ai	demo-1798718436000-1798777800000	\N	2026-12-31 17:00:36+05	2026-12-31 17:01:40.768+05
-208	5	\N	\N	91	162	2026-12-31 18:35:00+05	1	car	15.0	900	\N	\N	0	requested	form	demo-1798718616000-1798724100000	\N	2026-12-31 17:03:36+05	2026-12-31 17:03:36+05
+201	13	\N	\N	75	174	2027-01-01 11:00:00+05	1	bike	3.1	129	\N	\N	0	requested	form	demo-1798728203770-1798783200000	\N	2026-12-31 19:43:23.77+05	2026-12-31 19:43:23.77+05
+202	1	26	1	44	177	2027-01-01 17:00:00+05	2	car	4.8	390	\N	\N	0	accepted	form	demo-1798728263770-1798804800000	\N	2026-12-31 19:44:23.77+05	2026-12-31 19:50:50.495+05
+203	8	\N	\N	13	167	2026-12-31 23:35:00+05	1	bike	20.7	516	\N	\N	0	requested	ai	demo-1798728383770-1798742100000	\N	2026-12-31 19:46:23.77+05	2026-12-31 19:46:23.77+05
+204	16	\N	\N	204	165	2027-01-01 13:00:00+05	2	car	4.2	360	\N	\N	0	requested	ai	demo-1798728983770-1798790400000	\N	2026-12-31 19:56:23.77+05	2026-12-31 19:56:23.77+05
+205	19	\N	\N	208	34	2027-01-01 19:00:00+05	4	car	30.5	1675	\N	\N	0	requested	form	demo-1798729703770-1798812000000	\N	2026-12-31 20:08:23.77+05	2026-12-31 20:08:23.77+05
+206	10	\N	\N	266	195	2027-01-01 06:00:00+05	3	car	35.7	1935	\N	\N	0	requested	ai	demo-1798730063770-1798765200000	\N	2026-12-31 20:14:23.77+05	2026-12-31 20:14:23.77+05
+207	2	27	2	122	166	2027-01-01 09:30:00+05	1	bike	10.5	291	\N	\N	0	accepted	ai	demo-1798730183770-1798777800000	\N	2026-12-31 20:16:23.77+05	2026-12-31 20:17:28.435+05
+208	5	\N	\N	91	162	2026-12-31 21:50:00+05	1	car	15.0	900	\N	\N	0	requested	form	demo-1798730363770-1798735800000	\N	2026-12-31 20:19:23.77+05	2026-12-31 20:19:23.77+05
 \.
 
 
@@ -2115,11 +2483,15 @@ COPY public.rides (id, rider_id, driver_id, vehicle_id, pickup_id, dropoff_id, p
 --
 
 COPY public.schema_migrations (version, applied_at) FROM stdin;
-001_places.sql	2026-12-31 17:17:33.789405+05
-002_accounts.sql	2026-12-31 17:17:33.789405+05
-003_rides.sql	2026-12-31 17:17:33.789405+05
-004_ai_chat.sql	2026-12-31 17:17:33.789405+05
-005_vehicle_history.sql	2026-12-31 17:17:33.789405+05
+001_places.sql	2026-12-31 20:33:23.327289+05
+002_accounts.sql	2026-12-31 20:33:23.327289+05
+003_rides.sql	2026-12-31 20:33:23.327289+05
+004_ai_chat.sql	2026-12-31 20:33:23.327289+05
+005_vehicle_history.sql	2026-12-31 20:33:23.327289+05
+006_ratings.sql	2026-12-31 20:33:23.327289+05
+007_password_resets.sql	2026-12-31 20:33:23.327289+05
+008_notifications.sql	2026-12-31 20:33:23.327289+05
+009_offers.sql	2026-12-31 20:33:23.327289+05
 \.
 
 
@@ -2127,7 +2499,7 @@ COPY public.schema_migrations (version, applied_at) FROM stdin;
 -- Data for Name: sessions; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.sessions (id, user_id, token_hash, created_at, expires_at) FROM stdin;
+COPY public.sessions (id, user_id, token_hash, created_at, expires_at, push_id) FROM stdin;
 \.
 
 
@@ -2136,41 +2508,41 @@ COPY public.sessions (id, user_id, token_hash, created_at, expires_at) FROM stdi
 --
 
 COPY public.users (id, full_name, email, phone, password_hash, role, is_active, created_at) FROM stdin;
-1	Ayesha Tariq	ayesha.tariq@example.com	0300-0000001	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-02 12:00:00+05
-2	Hamza Rauf	hamza.rauf@example.com	0300-0000002	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-20 17:00:00+05
-3	Zainab Qureshi	zainab.qureshi@example.com	0300-0000003	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-19 11:00:00+05
-4	Saad Mirza	saad.mirza@example.com	0300-0000004	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-19 20:00:00+05
-5	Hira Javed	hira.javed@example.com	0300-0000005	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-11 08:00:00+05
-6	Danish Iqbal	danish.iqbal@example.com	0300-0000006	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-24 17:00:00+05
-7	Mahnoor Sheikh	mahnoor.sheikh@example.com	0300-0000007	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-06 09:00:00+05
-8	Usama Bhatti	usama.bhatti@example.com	0300-0000008	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-17 12:00:00+05
-9	Iqra Nadeem	iqra.nadeem@example.com	0300-0000009	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-05 21:00:00+05
-10	Fahad Kiyani	fahad.kiyani@example.com	0300-0000010	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-26 08:00:00+05
-11	Sana Waheed	sana.waheed@example.com	0300-0000011	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-16 12:00:00+05
-12	Taha Rizwan	taha.rizwan@example.com	0300-0000012	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-14 22:00:00+05
-13	Laiba Akhtar	laiba.akhtar@example.com	0300-0000013	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-05 19:00:00+05
-14	Omer Farid	omer.farid@example.com	0300-0000014	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-12 12:00:00+05
-15	Maryam Siddiqui	maryam.siddiqui@example.com	0300-0000015	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-04 12:00:00+05
-16	Junaid Awan	junaid.awan@example.com	0300-0000016	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-20 20:00:00+05
-17	Nimra Yousaf	nimra.yousaf@example.com	0300-0000017	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-11 21:00:00+05
-18	Haris Mughal	haris.mughal@example.com	0300-0000018	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-23 08:00:00+05
-19	Areeba Latif	areeba.latif@example.com	0300-0000019	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-09 19:00:00+05
-20	Shayan Butt	shayan.butt@example.com	0300-0000020	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-16 13:00:00+05
-21	Komal Zafar	komal.zafar@example.com	0300-0000021	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-03 18:00:00+05
-22	Waleed Anjum	waleed.anjum@example.com	0300-0000022	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-22 13:00:00+05
-23	Rabia Hanif	rabia.hanif@example.com	0300-0000023	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-26 22:00:00+05
-24	Talha Sohail	talha.sohail@example.com	0300-0000024	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-10-17 22:00:00+05
-25	Eman Rashid	eman.rashid@example.com	0300-0000025	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	rider	t	2026-09-11 12:00:00+05
-26	Kashif Gill	kashif.gill@example.com	0300-0000051	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-30 10:00:00+05
-27	Naveed Lodhi	naveed.lodhi@example.com	0300-0000052	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-03 17:00:00+05
-28	Rizwan Satti	rizwan.satti@example.com	0300-0000053	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-09 19:00:00+05
-29	Asif Gondal	asif.gondal@example.com	0300-0000054	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-24 14:00:00+05
-30	Imtiaz Raja	imtiaz.raja@example.com	0300-0000055	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-29 19:00:00+05
-31	Zubair Khattak	zubair.khattak@example.com	0300-0000056	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-15 16:00:00+05
-32	Waqas Haider	waqas.haider@example.com	0300-0000057	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-20 22:00:00+05
-33	Faisal Janjua	faisal.janjua@example.com	0300-0000058	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-10-07 08:00:00+05
-34	Adeel Minhas	adeel.minhas@example.com	0300-0000059	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-10-17 09:00:00+05
-35	Sajid Kayani	sajid.kayani@example.com	0300-0000060	scrypt$32768$8$3$dok/oAs2cXybTQfNGYo75g==$nJey653nvCRvpbfZFRR9kzTP/u0AOOMO1eG9oOhVzqI=	driver	t	2026-09-04 21:00:00+05
+1	Ayesha Tariq	ayesha.tariq@example.com	0300-0000001	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-02 12:00:00+05
+2	Hamza Rauf	hamza.rauf@example.com	0300-0000002	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-09-20 17:00:00+05
+3	Zainab Qureshi	zainab.qureshi@example.com	0300-0000003	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-19 11:00:00+05
+4	Saad Mirza	saad.mirza@example.com	0300-0000004	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-09-19 20:00:00+05
+5	Hira Javed	hira.javed@example.com	0300-0000005	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-11 08:00:00+05
+6	Danish Iqbal	danish.iqbal@example.com	0300-0000006	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-24 17:00:00+05
+7	Mahnoor Sheikh	mahnoor.sheikh@example.com	0300-0000007	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-06 09:00:00+05
+8	Usama Bhatti	usama.bhatti@example.com	0300-0000008	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-17 12:00:00+05
+9	Iqra Nadeem	iqra.nadeem@example.com	0300-0000009	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-05 21:00:00+05
+10	Fahad Kiyani	fahad.kiyani@example.com	0300-0000010	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-09-26 08:00:00+05
+11	Sana Waheed	sana.waheed@example.com	0300-0000011	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-16 12:00:00+05
+12	Taha Rizwan	taha.rizwan@example.com	0300-0000012	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-09-14 22:00:00+05
+13	Laiba Akhtar	laiba.akhtar@example.com	0300-0000013	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-09-05 19:00:00+05
+14	Omer Farid	omer.farid@example.com	0300-0000014	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-12 12:00:00+05
+15	Maryam Siddiqui	maryam.siddiqui@example.com	0300-0000015	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-04 12:00:00+05
+16	Junaid Awan	junaid.awan@example.com	0300-0000016	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-09-20 20:00:00+05
+17	Nimra Yousaf	nimra.yousaf@example.com	0300-0000017	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-11 21:00:00+05
+18	Haris Mughal	haris.mughal@example.com	0300-0000018	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-23 08:00:00+05
+19	Areeba Latif	areeba.latif@example.com	0300-0000019	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-09 19:00:00+05
+20	Shayan Butt	shayan.butt@example.com	0300-0000020	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-09-16 13:00:00+05
+21	Komal Zafar	komal.zafar@example.com	0300-0000021	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-09-03 18:00:00+05
+22	Waleed Anjum	waleed.anjum@example.com	0300-0000022	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-09-22 13:00:00+05
+23	Rabia Hanif	rabia.hanif@example.com	0300-0000023	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-26 22:00:00+05
+24	Talha Sohail	talha.sohail@example.com	0300-0000024	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-10-17 22:00:00+05
+25	Eman Rashid	eman.rashid@example.com	0300-0000025	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	rider	t	2026-09-11 12:00:00+05
+26	Kashif Gill	kashif.gill@example.com	0300-0000051	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	driver	t	2026-09-30 10:00:00+05
+27	Naveed Lodhi	naveed.lodhi@example.com	0300-0000052	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	driver	t	2026-09-03 17:00:00+05
+28	Rizwan Satti	rizwan.satti@example.com	0300-0000053	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	driver	t	2026-09-09 19:00:00+05
+29	Asif Gondal	asif.gondal@example.com	0300-0000054	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	driver	t	2026-09-24 14:00:00+05
+30	Imtiaz Raja	imtiaz.raja@example.com	0300-0000055	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	driver	t	2026-09-29 19:00:00+05
+31	Zubair Khattak	zubair.khattak@example.com	0300-0000056	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	driver	t	2026-09-15 16:00:00+05
+32	Waqas Haider	waqas.haider@example.com	0300-0000057	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	driver	t	2026-09-20 22:00:00+05
+33	Faisal Janjua	faisal.janjua@example.com	0300-0000058	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	driver	t	2026-10-07 08:00:00+05
+34	Adeel Minhas	adeel.minhas@example.com	0300-0000059	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	driver	t	2026-10-17 09:00:00+05
+35	Sajid Kayani	sajid.kayani@example.com	0300-0000060	scrypt$32768$8$3$fcm/SZEXVGEPkmHTjFrTjw==$U8Akpy01yC9V5FUfd7z+aRl4FM/OTPTy7wH4nwY5MS8=	driver	t	2026-09-04 21:00:00+05
 \.
 
 
@@ -2218,6 +2590,20 @@ SELECT pg_catalog.setval('public.ai_tool_calls_id_seq', 1, false);
 --
 
 SELECT pg_catalog.setval('public.locations_id_seq', 395, true);
+
+
+--
+-- Name: offers_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.offers_id_seq', 9, true);
+
+
+--
+-- Name: password_resets_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.password_resets_id_seq', 1, false);
 
 
 --
@@ -2309,6 +2695,30 @@ ALTER TABLE ONLY public.locations
 
 ALTER TABLE ONLY public.locations
     ADD CONSTRAINT locations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: offers offers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.offers
+    ADD CONSTRAINT offers_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: password_resets password_resets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_resets
+    ADD CONSTRAINT password_resets_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: ratings ratings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ratings
+    ADD CONSTRAINT ratings_pkey PRIMARY KEY (ride_id, rated_by);
 
 
 --
@@ -2404,6 +2814,34 @@ CREATE INDEX ai_tool_calls_by_message ON public.ai_tool_calls USING btree (messa
 
 
 --
+-- Name: offers_by_driver; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX offers_by_driver ON public.offers USING btree (driver_id, pickup_at);
+
+
+--
+-- Name: offers_open; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX offers_open ON public.offers USING btree (pickup_at) WHERE (withdrawn_at IS NULL);
+
+
+--
+-- Name: password_resets_by_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX password_resets_by_user ON public.password_resets USING btree (user_id, id);
+
+
+--
+-- Name: ratings_by_rated_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ratings_by_rated_user ON public.ratings USING btree (rated_user);
+
+
+--
 -- Name: ride_events_by_ride; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2443,6 +2881,20 @@ CREATE INDEX rides_open ON public.rides USING btree (pickup_at) WHERE (status = 
 --
 
 CREATE UNIQUE INDEX rides_request_key ON public.rides USING btree (rider_id, request_key);
+
+
+--
+-- Name: sessions_by_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX sessions_by_user ON public.sessions USING btree (user_id);
+
+
+--
+-- Name: sessions_one_per_phone; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX sessions_one_per_phone ON public.sessions USING btree (push_id);
 
 
 --
@@ -2523,6 +2975,62 @@ ALTER TABLE ONLY public.location_aliases
 
 
 --
+-- Name: offers offers_driver_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.offers
+    ADD CONSTRAINT offers_driver_id_fkey FOREIGN KEY (driver_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: offers offers_dropoff_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.offers
+    ADD CONSTRAINT offers_dropoff_id_fkey FOREIGN KEY (dropoff_id) REFERENCES public.locations(id);
+
+
+--
+-- Name: offers offers_pickup_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.offers
+    ADD CONSTRAINT offers_pickup_id_fkey FOREIGN KEY (pickup_id) REFERENCES public.locations(id);
+
+
+--
+-- Name: password_resets password_resets_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.password_resets
+    ADD CONSTRAINT password_resets_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: ratings ratings_rated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ratings
+    ADD CONSTRAINT ratings_rated_by_fkey FOREIGN KEY (rated_by) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: ratings ratings_rated_user_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ratings
+    ADD CONSTRAINT ratings_rated_user_fkey FOREIGN KEY (rated_user) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: ratings ratings_ride_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ratings
+    ADD CONSTRAINT ratings_ride_id_fkey FOREIGN KEY (ride_id) REFERENCES public.rides(id) ON DELETE CASCADE;
+
+
+--
 -- Name: ride_events ride_events_changed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2598,5 +3106,5 @@ ALTER TABLE ONLY public.vehicles
 -- PostgreSQL database dump complete
 --
 
-\unrestrict pri5jkgVO9BWS6Yatv52ORnn0n1rBaYdkdgZT4FDTlFLHoUcfZDgpBGiu0GZOMR
+\unrestrict 0ewuFETbDhlhah6qf5N5ciIt1KkSVhf14cbHfg4uXTBhW3bP8lnP4ZbmSSxWJga
 

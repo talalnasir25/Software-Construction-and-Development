@@ -98,5 +98,17 @@ if ($noAi) {
   if ((Get-Health).chat) { Good 'AI: ready. Booking by chat works.' }
   else { Warn "AI: not ready yet. Booking with the form works. Details: $Logs\backend.log and ai.log" }
 }
+
+# 7. What needs the internet and an account of yours
+switch ((Get-Health).mail) {
+  'ready'  { Good 'Emails: ready.' }
+  'off'    { Say 'Emails: off. "Forgot password" works for the demo accounts only. See README.md.' }
+  default  { Warn "Emails: not working. Check MAIL_USER and MAIL_PASSWORD in backend\.env. Details: $Logs\backend.log" }
+}
+switch ((Get-Health).notifications) {
+  'ready'  { Good 'Notifications: ready.' }
+  'off'    { Say 'Notifications when the app is closed: off. See README.md.' }
+  default  { Warn "Notifications: not working. Check the files in backend\firebase. Details: $Logs\backend.log" }
+}
 Say ''
 Say 'You can close this window, everything keeps running. Use stop.cmd to stop it.'

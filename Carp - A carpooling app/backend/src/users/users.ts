@@ -15,6 +15,12 @@ export interface Vehicle {
   seats: number;
 }
 
+/** The stars that someone got from the people they rode with. */
+export interface Rating {
+  average: number;
+  count: number;
+}
+
 export interface User {
   id: number;
   name: string;
@@ -22,6 +28,7 @@ export interface User {
   phone: string;
   role: Role;
   createdAt: Date;
+  rating: Rating | null; // null: nobody has rated this person yet
   isOnline: boolean | null; // only for drivers
   vehicle: Vehicle | null; // only for drivers
 }
@@ -57,28 +64,35 @@ export const vehicleInput = z
   })
   .refine((vehicle) => vehicle.seats <= rules.vehicles[vehicle.type].maxPassengers, 'This vehicle cannot have that many seats.');
 
+export const emailInput = z
+  .string('Please enter your email.')
+  .trim()
+  .toLowerCase()
+  .max(120, 'This email is too long.')
+  .pipe(z.email('Please enter a valid email.'));
+
+export const newPassword = z
+  .string('Please choose a password.')
+  .min(8, 'The password needs at least 8 characters.')
+  .max(100, 'The password can have at most 100 characters.');
+
 const domain = rules.signup.onlyEmailDomain;
 
 export const signupInput = profileInput.extend({
-  email: z
-    .string('Please enter your email.')
-    .trim()
-    .toLowerCase()
-    .max(120, 'This email is too long.')
-    .pipe(z.email('Please enter a valid email.'))
-    .refine((email) => !domain || email.endsWith(`@${domain}`), `Please use your @${domain} email.`),
-  password: z
-    .string('Please choose a password.')
-    .min(8, 'The password needs at least 8 characters.')
-    .max(100, 'The password can have at most 100 characters.'),
+  email: emailInput.refine((email) => !domain || email.endsWith(`@${domain}`), `Please use your @${domain} email.`),
+  password: newPassword,
   role: z.enum(['rider', 'driver'], 'Please choose rider or driver.'), // nobody can sign up as admin
   vehicle: vehicleInput.optional(),
 });
 
 // ------------------------------------------------------------------ Database
 
+/** SQL for the rating of a user, for example ratingOf('u.id'). */
+export const ratingOf = (userId: string): string =>
+  `(SELECT json_build_object('average', average, 'count', count) FROM user_ratings WHERE user_id = ${userId})`;
+
 export const selectUser = `
-  SELECT u.id, u.full_name AS name, u.email, u.phone, u.role, u.created_at AS "createdAt",
+  SELECT u.id, u.full_name AS name, u.email, u.phone, u.role, u.created_at AS "createdAt", ${ratingOf('u.id')} AS rating,
          p.is_online AS "isOnline",
          CASE WHEN v.id IS NOT NULL THEN json_build_object(
            'type', v.type, 'model', v.model, 'color', v.color, 'plate', v.plate, 'seats', v.seats

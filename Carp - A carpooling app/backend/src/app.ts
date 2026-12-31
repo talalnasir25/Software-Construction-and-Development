@@ -14,6 +14,9 @@ import { demoLogins } from './demo/accounts.ts';
 import { driverRoutes } from './driver/routes.ts';
 import { AppError, errorHandler, notFound } from './errors.ts';
 import { locationRoutes } from './locations/routes.ts';
+import { mailState } from './mail.ts';
+import { pushSettings, pushState } from './notify/firebase.ts';
+import { offerRoutes } from './offers/routes.ts';
 import { rideRoutes } from './rides/routes.ts';
 import { userRoutes } from './users/routes.ts';
 
@@ -37,16 +40,16 @@ export function createApp() {
 
   app.get('/health', async (_req, res) => {
     const [row] = await query<{ places: number }>('SELECT count(*) AS places FROM locations');
-    res.json({ app: 'carp', ok: true, places: row!.places, chat: isAiReady() });
+    res.json({ app: 'carp', ok: true, places: row!.places, chat: isAiReady(), mail: mailState(), notifications: pushState() });
   });
 
   // Prices and limits that the app shows. The backend checks them again for every booking.
   app.get('/config', async (_req, res) => {
     const { vehicles, booking, cancellation } = rules;
-    res.json({ vehicles, booking, cancellation, demoLogins: await demoLogins() });
+    res.json({ vehicles, booking, cancellation, demoLogins: await demoLogins(), firebase: pushSettings() });
   });
 
-  app.use(connectRoutes, authRoutes, userRoutes, locationRoutes, rideRoutes, driverRoutes, aiRoutes, adminRoutes);
+  app.use(connectRoutes, authRoutes, userRoutes, locationRoutes, rideRoutes, offerRoutes, driverRoutes, aiRoutes, adminRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

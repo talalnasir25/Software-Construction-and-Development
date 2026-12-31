@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../data/api_client.dart';
 import '../../domain/account.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_controller.dart';
@@ -33,6 +32,8 @@ class ProfileScreen extends StatelessWidget {
                 Text(user.name, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                 Text(user.email, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
                 Text(user.phone, style: muted),
+                if (user.role != Role.admin)
+                  Text(user.rating == null ? 'No ratings yet' : 'Your rating: ${user.rating}', style: muted),
               ]),
             ),
             IconButton(
@@ -105,7 +106,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => _FormDialog(
+  Widget build(BuildContext context) => FormDialog(
         title: 'Edit profile',
         onSave: (app) async => app.updateUser(await app.api.patch('/me', body: {'name': _name.text, 'phone': _phone.text})),
         fields: [
@@ -145,61 +146,9 @@ class _VehicleDialogState extends State<_VehicleDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => _FormDialog(
+  Widget build(BuildContext context) => FormDialog(
         title: 'Your vehicle',
         onSave: (app) async => app.updateUser(await app.api.put('/me/vehicle', body: _draft.vehicle.toJson())),
         fields: [VehicleFields(draft: _draft, maxPassengers: AppScope.of(context).rules?.maxPassengers ?? const {})],
-      );
-}
-
-/// A small form that stays open, with the reason, when saving didn't work.
-class _FormDialog extends StatefulWidget {
-  const _FormDialog({required this.title, required this.fields, required this.onSave});
-
-  final String title;
-  final List<Widget> fields;
-  final Future<void> Function(AppState app) onSave;
-
-  @override
-  State<_FormDialog> createState() => _FormDialogState();
-}
-
-class _FormDialogState extends State<_FormDialog> {
-  final _form = GlobalKey<FormState>();
-  String? _error;
-
-  Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
-    setState(() => _error = null);
-    try {
-      await widget.onSave(AppScope.read(context));
-      if (mounted && ModalRoute.of(context)!.isCurrent) Navigator.pop(context);
-    } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        scrollable: true,
-        title: Text(widget.title),
-        content: SizedBox(
-          width: 380,
-          child: Form(
-            key: _form,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              ...widget.fields,
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: Gap.m),
-                  child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                ),
-            ]),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          BusyButton(label: 'Save', onPressed: _save),
-        ],
       );
 }

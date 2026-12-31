@@ -61,6 +61,7 @@ class _RideList extends StatelessWidget {
             RideCard(
               ride,
               person: isDriver ? ride.rider.name : ride.driver?.name,
+              canRate: ride.status == RideStatus.completed && ride.ratingBy(isDriver ? Role.driver : Role.rider) == null,
               onTap: () => RideDetailsScreen.open(context, ride.id),
             ),
             const SizedBox(height: Gap.m),

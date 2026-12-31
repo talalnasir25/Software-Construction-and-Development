@@ -9,13 +9,14 @@ import '../../domain/ride.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/data_builder.dart';
+import '../widgets/offer_widgets.dart';
 import '../widgets/ride_widgets.dart';
 import 'home_shell.dart';
 import 'ride_details_screen.dart';
 
 const _examples = [
-  'G-11 to COMSATS tomorrow at 8 AM',
-  'Kal subah 8 baje G-11 se COMSATS jana hai',
+  'I want to go from PWD to COMSATS',
+  'Kal subah 8 baje G-11 se NUST',
   'Show my rides',
 ];
 
@@ -242,6 +243,8 @@ class _MessageLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ride = message.ride;
+    final onChoice = this.onChoice;
+    final buttons = message.choices.skip(message.offers.length); // the others are on the offers
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Bubble(isMine: message.isMine, child: Text(message.text)),
       if (ride != null) ...[
@@ -255,10 +258,14 @@ class _MessageLine extends StatelessWidget {
               : null,
         ),
       ],
-      if (onChoice != null && message.choices.isNotEmpty) ...[
+      for (final (index, offer) in message.offers.indexed) ...[
+        const SizedBox(height: Gap.s),
+        OfferCard(offer, onTake: onChoice == null ? null : () async => onChoice(message.choices[index])),
+      ],
+      if (onChoice != null && buttons.isNotEmpty) ...[
         const SizedBox(height: Gap.s),
         Wrap(spacing: Gap.s, children: [
-          for (final choice in message.choices) _QuickAnswer(choice, onTap: onChoice),
+          for (final choice in buttons) _QuickAnswer(choice, onTap: onChoice),
         ]),
       ],
     ]);
@@ -341,7 +348,7 @@ class _Welcome extends StatelessWidget {
           child: EmptyView(
             icon: Icons.auto_awesome,
             title: 'Where do you want to go?',
-            message: 'Write it in English or Roman Urdu. I ask if something is missing, then I book the ride.',
+            message: 'Write it in English or Roman Urdu. I show you rides near your route, or post your ride for all drivers.',
             action: Column(children: [
               for (final example in _examples) _QuickAnswer(example, onTap: onExample),
             ]),

@@ -44,6 +44,15 @@ const goals = [
   'F-7 Markaz', 'F-6 Markaz', 'Lake View Park', 'Secretariat', 'Faizabad', 'Islamabad International Airport', 'Rawalpindi Railway Station',
 ];
 
+const aboutDrivers = {
+  good: ['On time and friendly', 'Clean car, safe driving', 'Very polite', 'Knew a faster way', 'Helped with my bags'],
+  bad: ['Came 10 minutes late', 'Drove too fast', 'Was on the phone while driving'],
+};
+const aboutRiders = {
+  good: ['Was ready on time', 'Very polite', 'Paid the exact amount'],
+  bad: ['I had to wait 10 minutes', 'The pickup point was hard to find'],
+};
+
 interface DemoRide {
   riderId: number;
   driver: Driver | null;
@@ -141,6 +150,27 @@ export async function fillDemoData({ withAdmin }: { withAdmin: boolean }): Promi
     );
 
     for (const ride of rides.sort((a, b) => a.bookedAt - b.bookedAt)) await addRide(db, ride);
+
+    // 3. Rides that drivers offer. "PWD to COMSATS" in the chat finds the first ones.
+    const offers: [driver: number, from: string, to: string, at: number][] = [
+      [2, 'Soan Garden', 'COMSATS University', tomorrow + 8 * hour],
+      [3, 'PWD Housing Society', 'Tramri Chowk', tomorrow + 9 * hour],
+      [0, 'G-11 Markaz', 'COMSATS University', tomorrow + 8.5 * hour],
+      [5, 'G-10 Markaz', 'NUST', tomorrow + 8 * hour],
+      [4, 'Bahria Town Phase 7', 'Blue Area', tomorrow + 8 * hour],
+      [6, 'COMSATS University', 'Soan Garden', tomorrow + 17 * hour],
+      [1, 'COMSATS University', 'G-11 Markaz', tomorrow + 17 * hour],
+      [2, 'Soan Garden', 'COMSATS University', tomorrow + day + 8 * hour],
+      [3, 'F-10 Markaz', 'Quaid-i-Azam University', tomorrow + day + 8.5 * hour],
+    ];
+    for (const [driver, from, to, at] of offers) {
+      await db.query('INSERT INTO offers (driver_id, pickup_id, dropoff_id, pickup_at) VALUES ($1, $2, $3, $4)', [
+        drivers[driver]!.id, placeNamed(from).id, placeNamed(to).id, new Date(at),
+      ]);
+    }
+
+    // 4. Ratings. They come last, so that the "random" rides above stay the same.
+    await addRatings(db, [riders[0]!.id, riders[1]!.id, drivers[0]!.id, drivers[1]!.id]);
   });
 
   if (withAdmin) await setUpAdmin();
@@ -150,9 +180,14 @@ export async function fillDemoData({ withAdmin }: { withAdmin: boolean }): Promi
     (SELECT count(*) FROM users WHERE role = 'driver') AS drivers,
     (SELECT count(*) FROM users WHERE role = 'rider') AS riders,
     (SELECT count(*) FROM rides WHERE status IN ('completed', 'cancelled')) AS past,
-    (SELECT count(*) FROM rides WHERE status IN ('requested', 'accepted')) AS upcoming`);
-  const { places: placeCount, admins, drivers, riders, past, upcoming } = count!;
-  return `${placeCount} places, ${admins} admin, ${drivers} drivers with vehicles, ${riders} riders, ${past} past rides, ${upcoming} upcoming rides`;
+    (SELECT count(*) FROM rides WHERE status IN ('requested', 'accepted')) AS upcoming,
+    (SELECT count(*) FROM offers) AS offers,
+    (SELECT count(*) FROM ratings) AS ratings`);
+  const { places: placeCount, admins, drivers, riders, past, upcoming, offers, ratings } = count!;
+  return (
+    `${placeCount} places, ${admins} admin, ${drivers} drivers with vehicles, ${riders} riders, ` +
+    `${past} past rides, ${upcoming} upcoming rides, ${offers} offered rides, ${ratings} ratings`
+  );
 }
 
 async function addUser(db: pg.PoolClient, name: string, role: string, number: number, passwordHash: string): Promise<number> {
@@ -197,6 +232,26 @@ async function addRide(db: pg.PoolClient, ride: DemoRide): Promise<void> {
     await db.query('INSERT INTO ride_events (ride_id, from_status, to_status, changed_by, created_at) VALUES ($1, $2, $3, $4, $5)', [
       rows[0].id, events[index - 1]?.[0] ?? null, to, by, new Date(at),
     ]);
+  }
+}
+
+/** Most people rate, and most ratings are good. The newest ride of the demo logins stays open, so you can try it there. */
+async function addRatings(db: pg.PoolClient, demoLogins: number[]): Promise<void> {
+  const { rows } = await db.query<{ id: number; rider: number; driver: number; endedAt: Date }>(
+    `SELECT id, rider_id AS rider, driver_id AS driver, updated_at AS "endedAt" FROM rides WHERE status = 'completed' ORDER BY pickup_at DESC, id`,
+  );
+  const waiting = new Set(demoLogins);
+  for (const { id, rider, driver, endedAt } of rows) {
+    for (const [by, person, comments, commentChance] of [[rider, driver, aboutDrivers, 0.4], [driver, rider, aboutRiders, 0.15]] as const) {
+      const [skips, quality, talks] = [random() > 0.75, random(), random() < commentChance];
+      const comment = (stars: number) => pick(stars > 3 ? comments.good : comments.bad);
+      if (waiting.delete(by) || skips) continue;
+      const fiveStars = 0.55 + (person % 6) * 0.06; // some people are better than others
+      const stars = quality < fiveStars ? 5 : quality < fiveStars + 0.7 * (1 - fiveStars) ? 4 : quality < 0.97 ? 3 : 2;
+      await db.query('INSERT INTO ratings (ride_id, rated_by, rated_user, stars, comment, created_at) VALUES ($1, $2, $3, $4, $5, $6)', [
+        id, by, person, stars, talks ? comment(stars) : null, new Date(endedAt.getTime() + between(1, 90) * minute),
+      ]);
+    }
   }
 }
 

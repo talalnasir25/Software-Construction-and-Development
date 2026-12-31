@@ -10,6 +10,24 @@ enum VehicleType {
   final String label;
 }
 
+/// The stars that someone got from the people they rode with.
+class Rating {
+  const Rating(this.average, this.count);
+
+  /// Null for someone who has no rating yet.
+  static Rating? fromJson(Map<String, dynamic>? json) =>
+      json == null ? null : Rating((json['average'] as num).toDouble(), json['count'] as int);
+
+  final double average;
+  final int count;
+
+  Map<String, dynamic> toJson() => {'average': average, 'count': count};
+
+  /// "★ 4.8 (23)"
+  @override
+  String toString() => '★ ${average.toStringAsFixed(1)} ($count)';
+}
+
 class Vehicle {
   const Vehicle({
     required this.type,
@@ -45,6 +63,7 @@ class AppUser {
     required this.email,
     required this.phone,
     required this.role,
+    this.rating,
     this.isOnline = false,
     this.vehicle,
   });
@@ -55,6 +74,7 @@ class AppUser {
         email: json['email'] as String,
         phone: json['phone'] as String,
         role: Role.values.byName(json['role'] as String),
+        rating: Rating.fromJson(json['rating'] as Map<String, dynamic>?),
         isOnline: json['isOnline'] as bool? ?? false,
         vehicle: json['vehicle'] == null ? null : Vehicle.fromJson(json['vehicle'] as Map<String, dynamic>),
       );
@@ -64,6 +84,7 @@ class AppUser {
   final String email;
   final String phone;
   final Role role;
+  final Rating? rating;
 
   /// Only for drivers: do they want to receive ride requests right now?
   final bool isOnline;
@@ -75,6 +96,7 @@ class AppUser {
         'email': email,
         'phone': phone,
         'role': role.name,
+        'rating': rating?.toJson(),
         'isOnline': isOnline,
         'vehicle': vehicle?.toJson(),
       };

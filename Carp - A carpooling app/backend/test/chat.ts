@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { call, newRider, signUp, type Answer } from './helpers.ts';
 
+const { isPostButton } = await import('../src/ai/phrases.ts');
 const { useProvider } = await import('../src/ai/provider.ts');
 const { fake, says, uses } = await import('../src/ai/providers/fake.ts');
 const { addDays, islamabadClock } = await import('../src/ai/time-check.ts');
@@ -23,17 +24,23 @@ export const fills = (wants: string, changes: object = {}) => uses('ride_form', 
 /** A new rider with an empty chat. */
 export async function newChat() {
   const rider = await signUp(newRider());
+  /** Sends a message and returns the answer that the rider sees. */
+  async function ask(text: string) {
+    const { status, body } = await send(text);
+    assert.equal(status, 201, JSON.stringify(body));
+    assert.equal(body.messages.length, 2);
+    assert.equal(body.messages[0].text, text);
+    return body.messages[1] as { text: string; choices: string[]; ride: any; offers: any[] };
+  }
   const send = (text: string, requestKey: string = randomUUID()): Promise<Answer> => call('POST', '/ai/messages', { text, requestKey }, rider.token);
   return {
     rider,
     send,
-    /** Sends a message and returns the answer that the rider sees. */
+    ask,
+    /** The same, but if Carp asks "Should I post your ride?", the rider says yes. */
     async say(text: string) {
-      const { status, body } = await send(text);
-      assert.equal(status, 201, JSON.stringify(body));
-      assert.equal(body.messages.length, 2);
-      assert.equal(body.messages[0].text, text);
-      return body.messages[1] as { text: string; choices: string[]; ride: any };
+      const answer = await ask(text);
+      return answer.choices.length === 1 && isPostButton(answer.choices[0]!) ? ask(answer.choices[0]!) : answer;
     },
     async rides() {
       return (await call('GET', '/rides?list=upcoming', undefined, rider.token)).body.rides as any[];

@@ -31,13 +31,14 @@ enum RideStatus {
 
 /// The other person of a ride: the driver for a rider, the rider for a driver.
 class Contact {
-  const Contact({required this.name, this.phone, this.vehicle});
+  const Contact({required this.name, this.phone, this.rating, this.vehicle});
 
   factory Contact.fromJson(Map<String, dynamic> json) {
     final vehicle = json['vehicle'] as Map<String, dynamic>?;
     return Contact(
       name: json['name'] as String,
       phone: json['phone'] as String?,
+      rating: Rating.fromJson(json['rating'] as Map<String, dynamic>?),
       vehicle: vehicle == null ? null : '${vehicle['color']} ${vehicle['model']} · ${vehicle['plate']}',
     );
   }
@@ -46,7 +47,21 @@ class Contact {
 
   /// Only there while the ride is accepted or started.
   final String? phone;
+  final Rating? rating;
   final String? vehicle;
+}
+
+/// What one person gave for one ride.
+class GivenRating {
+  const GivenRating(this.stars, {this.comment});
+
+  static GivenRating? fromJson(Map<String, dynamic>? json) =>
+      json == null ? null : GivenRating(json['stars'] as int, comment: json['comment'] as String?);
+
+  final int stars;
+
+  /// Only for the person who wrote it, and for the admin.
+  final String? comment;
 }
 
 class Ride {
@@ -67,6 +82,8 @@ class Ride {
     this.commission,
     this.cancelFee = 0,
     this.cancelReason,
+    this.byRider,
+    this.byDriver,
   });
 
   factory Ride.fromJson(Map<String, dynamic> json) => Ride(
@@ -86,6 +103,8 @@ class Ride {
         bookedByAi: json['bookedBy'] == 'ai',
         rider: Contact.fromJson(json['rider'] as Map<String, dynamic>),
         driver: json['driver'] == null ? null : Contact.fromJson(json['driver'] as Map<String, dynamic>),
+        byRider: GivenRating.fromJson((json['ratings'] as Map<String, dynamic>)['byRider'] as Map<String, dynamic>?),
+        byDriver: GivenRating.fromJson((json['ratings'] as Map<String, dynamic>)['byDriver'] as Map<String, dynamic>?),
       );
 
   final int id;
@@ -107,18 +126,30 @@ class Ride {
   final Contact rider;
   final Contact? driver;
 
+  /// The stars for the driver, and the stars for the rider. Everyone only gets their own, the admin gets both.
+  final GivenRating? byRider;
+  final GivenRating? byDriver;
+
   int get fare => finalFare ?? estimatedFare;
+
+  GivenRating? ratingBy(Role role) => role == Role.driver ? byDriver : byRider;
 }
 
 /// One line in a ride's history.
 class RideEvent {
-  const RideEvent(this.status, this.at);
+  const RideEvent(this.status, this.at, {this.driverLeft = false});
 
-  factory RideEvent.fromJson(Map<String, dynamic> json) =>
-      RideEvent(RideStatus.values.byName(json['status'] as String), DateTime.parse(json['at'] as String));
+  factory RideEvent.fromJson(Map<String, dynamic> json) => RideEvent(
+        RideStatus.values.byName(json['status'] as String),
+        DateTime.parse(json['at'] as String),
+        driverLeft: json['status'] == 'requested' && json['from'] == 'accepted',
+      );
 
   final RideStatus status;
   final DateTime at;
+
+  /// The driver cancelled in time, so the ride waits for another driver.
+  final bool driverLeft;
 }
 
 class RideDetails {

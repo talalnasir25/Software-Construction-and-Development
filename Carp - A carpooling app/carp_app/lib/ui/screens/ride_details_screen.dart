@@ -8,6 +8,8 @@ import '../app_state.dart';
 import '../format.dart';
 import '../widgets/common.dart';
 import '../widgets/data_builder.dart';
+import '../widgets/offer_widgets.dart';
+import '../widgets/rating_widgets.dart';
 import '../widgets/ride_widgets.dart';
 
 /// One ride with its status, fare, contact and history. Riders, drivers and
@@ -57,10 +59,14 @@ class RideDetailsScreen extends StatelessWidget {
               if (ride.bookedByAi) StatusPill('Booked by chat', color: context.palette.highlightText),
             ]),
             const SizedBox(height: Gap.s),
-            Text(_explain(ride, role), style: Theme.of(context).textTheme.bodyLarge),
+            Text(_explain(details, role), style: Theme.of(context).textTheme.bodyLarge),
           ]),
         ),
       ),
+      if (ride.status == RideStatus.completed && role != Role.admin) ...[
+        const SizedBox(height: Gap.m),
+        RatingCard(ride, role: role),
+      ],
       const SizedBox(height: Gap.m),
       Card(
         child: Padding(
@@ -86,14 +92,24 @@ class RideDetailsScreen extends StatelessWidget {
       for (final (title, person) in people) ...[
         SectionTitle(title),
         Card(
-          child: ListTile(
-            leading: UserAvatar(person.name),
-            title: Text(person.name),
-            subtitle: person.vehicle == null ? null : Text(person.vehicle!),
-            trailing: person.phone == null
-                ? null
-                : SelectableText(person.phone!, style: const TextStyle(fontWeight: FontWeight.w700)),
-          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ListTile(
+              leading: UserAvatar(person.name),
+              title: Text(person.name),
+              subtitle: Text(['${person.rating ?? 'No ratings yet'}', ?person.vehicle].join('\n')),
+            ),
+            if (person.phone case final phone?)
+              Padding(padding: const EdgeInsets.fromLTRB(60, 0, Gap.m, Gap.s), child: CallButton(phone)),
+          ]),
+        ),
+      ],
+      if (role == Role.admin && (ride.byRider != null || ride.byDriver != null)) ...[
+        const SectionTitle('Ratings'),
+        Card(
+          child: Column(children: [
+            if (ride.byRider case final rating?) GivenRatingTile(rating, by: 'From the rider'),
+            if (ride.byDriver case final rating?) GivenRatingTile(rating, by: 'From the driver'),
+          ]),
         ),
       ],
       const SectionTitle('History'),
@@ -101,7 +117,8 @@ class RideDetailsScreen extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: Gap.m, vertical: Gap.s),
           child: Column(children: [
-            for (final event in details.events) InfoRow(_eventNames[event.status]!, formatDateTime(event.at)),
+            for (final event in details.events)
+              InfoRow(event.driverLeft ? 'Driver cancelled' : _eventNames[event.status]!, formatDateTime(event.at)),
           ]),
         ),
       ),
@@ -118,11 +135,14 @@ const _eventNames = {
 };
 
 /// One sentence about what happens now.
-String _explain(Ride ride, Role role) {
+String _explain(RideDetails details, Role role) {
+  final ride = details.ride;
   final isDriver = role == Role.driver;
   final time = sayDateTime(ride.pickupAt);
   return switch (ride.status) {
-    RideStatus.requested => 'Drivers can see this request now. This page updates by itself.',
+    RideStatus.requested => details.events.last.driverLeft
+        ? 'The driver had to cancel. Other drivers can see this request again.'
+        : 'Drivers can see this request now. This page updates by itself.',
     RideStatus.accepted => isDriver
         ? 'Pick up ${ride.rider.name} $time.'
         : '${ride.driver!.name} comes $time.',
@@ -130,6 +150,7 @@ String _explain(Ride ride, Role role) {
     RideStatus.completed => isDriver ? 'You have arrived. The rider pays you in cash.' : 'You have arrived. Please pay the driver in cash.',
     RideStatus.cancelled => switch (ride.cancelReason) {
         'no_driver' => 'No driver accepted this request in time.',
+        'driver' => isDriver ? 'You cancelled this ride.' : 'The driver cancelled this ride.',
         _ => role == Role.rider ? 'You cancelled this ride.' : 'The rider cancelled this ride.',
       },
   };
@@ -148,11 +169,19 @@ class _Buttons extends StatelessWidget {
     final ride = details.ride;
     final button = switch ((role, ride.status)) {
       (Role.rider, RideStatus.requested || RideStatus.accepted) => CancelRideButton(ride),
-      (Role.driver, RideStatus.accepted) => BusyButton(
-          label: 'Start ride',
-          icon: Icons.play_arrow,
-          onPressed: () => _change(context, api.startRide, 'Ride started.'),
-        ),
+      (Role.driver, RideStatus.accepted) => Row(children: [
+          Expanded(
+            child: BusyButton(label: 'Cancel', icon: Icons.close, outlined: true, onPressed: () => _cancelAsDriver(context)),
+          ),
+          const SizedBox(width: Gap.m),
+          Expanded(
+            child: BusyButton(
+              label: 'Start ride',
+              icon: Icons.play_arrow,
+              onPressed: () => _change(context, api.startRide, 'Ride started.'),
+            ),
+          ),
+        ]),
       (Role.driver, RideStatus.started) => BusyButton(
           label: 'Complete ride',
           icon: Icons.flag_outlined,
@@ -167,6 +196,27 @@ class _Buttons extends StatelessWidget {
         child: SizedBox(width: double.infinity, child: button),
       ),
     );
+  }
+
+  Future<void> _cancelAsDriver(BuildContext context) async {
+    final app = AppScope.read(context);
+    final isEarly = details.ride.pickupAt.isAfter(DateTime.now());
+    final isSure = await confirmDialog(
+      context,
+      title: 'Cancel this ride?',
+      message: isEarly
+          ? "Other drivers can then take it. You can't take it again."
+          : 'The pickup time is over, so this ends the ride. Use it if the rider did not come.',
+      confirmLabel: 'Cancel ride',
+      cancelLabel: 'Keep ride',
+    );
+    if (!isSure || !context.mounted) return;
+
+    Ride? changed;
+    await runAction(context, () async => changed = await app.api.cancelRide(details.ride.id), success: 'Ride cancelled.');
+    // Now it belongs to the other drivers, so there is nothing left to see on this page.
+    if (changed?.status == RideStatus.requested && context.mounted) Navigator.pop(context);
+    app.ridesChanged();
   }
 
   Future<void> _change(BuildContext context, Future<Ride> Function(int id) change, String success) async {

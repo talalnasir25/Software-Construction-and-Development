@@ -1,7 +1,7 @@
 // A login gives the phone a random token. The database only keeps the token's fingerprint.
 
 import { createHash, randomBytes } from 'node:crypto';
-import { query } from '../db.ts';
+import { inTransaction, query } from '../db.ts';
 import { findUser, type User } from '../users/users.ts';
 
 const daysLoggedIn = 30;
@@ -28,4 +28,12 @@ export async function findUserByToken(token: string): Promise<User | null> {
 
 export async function deleteSession(token: string): Promise<void> {
   await query('DELETE FROM sessions WHERE token_hash = $1', [fingerprint(token)]);
+}
+
+/** Notifications for this login go to this phone from now on, and no longer to whoever used the phone before. */
+export async function savePushId(token: string, pushId: string | null): Promise<void> {
+  await inTransaction(async (db) => {
+    await query('UPDATE sessions SET push_id = NULL WHERE push_id = $1', [pushId], db);
+    await query('UPDATE sessions SET push_id = $2 WHERE token_hash = $1', [fingerprint(token), pushId], db);
+  });
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/api_client.dart';
+import '../data/push.dart';
 import '../data/server_settings.dart';
 import '../data/session_store.dart';
 import '../domain/account.dart';
@@ -18,6 +19,10 @@ class AppState extends ChangeNotifier {
     this.api
       ..onLoginExpired = _forgetUser
       ..onConnection = _connectionChanged;
+    _push
+      ..onId = _sendPushId
+      ..onTap = ((tap) => tapped.value = tap)
+      ..onMessage = _showMessage;
   }
 
   /// Reads what was saved on this phone: server address, login and theme.
@@ -27,6 +32,7 @@ class AppState extends ChangeNotifier {
       app.api.token = token;
       app.user = user;
     }
+    unawaited(app._push.resume());
     if (app.hasServer) unawaited(app._refresh());
     return app;
   }
@@ -37,6 +43,8 @@ class AppState extends ChangeNotifier {
 
   /// Lets the app close open pages after logging in or out.
   final navigator = GlobalKey<NavigatorState>();
+
+  final messenger = GlobalKey<ScaffoldMessengerState>();
 
   /// Goes up whenever a ride changes in this app, so open lists reload at once.
   final changes = ValueNotifier<int>(0);
@@ -88,12 +96,49 @@ class AppState extends ChangeNotifier {
   /// Gets the newest rules and profile. Without a connection the saved ones stay.
   Future<void> _refresh() async {
     try {
-      rules = Rules.fromJson(await api.get('/config'));
+      final config = await api.get('/config');
+      rules = Rules.fromJson(config);
       notifyListeners();
       if (user != null) await updateUser(await api.get('/me'));
+      await _push.update(config['firebase'] as Map<String, dynamic>?);
+      if (user != null) await _startPushes();
     } on ApiException {
       // Every page shows its own message when it can't load.
     }
+  }
+
+  // ----------------------------------------------------------- Notifications
+
+  final _push = Push();
+
+  /// The notification that the user tapped. HomeShell opens the page and sets this back to null.
+  final tapped = ValueNotifier<PushTap?>(null);
+
+  Future<void> _startPushes() async {
+    await _push.askPermission();
+    await _sendPushId();
+  }
+
+  /// Without this, the backend does not know where to send this user's notifications.
+  Future<void> _sendPushId() async {
+    if (_push.id == null || user == null) return;
+    try {
+      await api.put('/me/phone', body: {'pushId': _push.id});
+    } on ApiException {
+      // The next start, or the next time the PC answers, tries it again.
+    }
+  }
+
+  /// Android shows nothing while the app is open, so the app does it.
+  void _showMessage(String title, PushTap tap) {
+    if (user == null) return;
+    ridesChanged();
+    messenger.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(title),
+        action: SnackBarAction(label: 'Open', onPressed: () => tapped.value = tap),
+      ));
   }
 
   // ----------------------------------------------------------------- Account
@@ -117,6 +162,14 @@ class AppState extends ChangeNotifier {
         'role': role.name,
         'vehicle': ?vehicle?.toJson(),
       }));
+
+  /// Sends a code by email. Returns it only for a demo account, which has no mailbox.
+  Future<String?> sendResetCode(String email) async =>
+      (await api.post('/auth/forgot', body: {'email': email}))['demoCode'] as String?;
+
+  /// Saves a new password and logs in with it.
+  Future<void> resetPassword(String email, String code, String password) async =>
+      _rememberUser(await api.post('/auth/reset', body: {'email': email, 'code': code, 'password': password}));
 
   Future<void> logout() async {
     try {
@@ -142,6 +195,7 @@ class AppState extends ChangeNotifier {
     await _session.save(token, user!);
     _closePages();
     notifyListeners();
+    unawaited(_startPushes());
   }
 
   Future<void> _forgetUser() async {

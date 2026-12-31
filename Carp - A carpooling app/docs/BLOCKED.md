@@ -26,6 +26,18 @@ Everything was checked on a virtual Android phone. Your own phone needs you: ins
 
 Do this soon. From January 2027 on, Google starts to block apps from developers that are not registered, step by step. If your phone already refuses the APK, the README shows the way with a USB cable.
 
-## 3. Optional: a cloud AI as backup
+## 3. Notifications and emails
+
+Both are built, but they need a Google account of yours, so I could not try them with Google's real servers. They were tested against pretend servers on this PC. The README shows the steps under "Emails and notifications": about 10 minutes for the notifications and 5 for the emails, both free.
+
+## 4. The AI test and the virtual phone
+
+The new chat step (rides nearby, "Should I post your ride?") was tested with a scripted AI, not with the real one. The real AI and the virtual phone need the graphics card, so they wait until nobody plays a game on this PC. Then: `npm run test:ai`, and a tour through the new pages on the virtual phone.
+
+## 5. Must do before the lab terminal: the last tests
+
+Security, performance and reliability tests with a report. The owner wants them after the development. Only two parts need the graphics card: measuring how fast the AI answers, and the virtual phone.
+
+## 6. Optional: a cloud AI as backup
 
 No Gemini key was in `backend\.env`, so this backup is not built. The local AI did not need it so far.

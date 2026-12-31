@@ -513,6 +513,33 @@
       { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
       { "say": "make the mosque ride for 4 people", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 4 car", "cancelled": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" } ] }
   ],
+  "nearbyRides": [
+    { "kind": "Rides nearby", "offers": ["Soan Garden > COMSATS University, +1 08:00"], "turns": [
+      { "say": "I want to go from PWD to COMSATS", "offers": 1, "ask": "Bilal Khan" },
+      { "say": "the first one", "ride": "Soan Garden > COMSATS University, +1 08:00, 1 car" } ] },
+    { "kind": "Rides nearby", "offers": ["Soan Garden > Tramri Chowk, +1 08:30"], "turns": [
+      { "say": "mujhe pwd se comsats jana hai", "offers": 1, "ask": "qareeb" },
+      { "say": "bilal wali", "ride": "Soan Garden > Tramri Chowk, +1 08:30, 1 car" } ] },
+    { "kind": "Rides nearby", "offers": ["Soan Garden > COMSATS University, +1 08:30", "Soan Garden > COMSATS University, +1 18:00"], "turns": [
+      { "say": "pwd se comsats kal subah 8 baje, 2 log", "offers": 1 },
+      { "say": "apni ride post karo", "ride": "PWD Housing Society > COMSATS University, +1 08:00, 2 car" } ] },
+    { "kind": "Rides nearby", "offers": ["Soan Garden > COMSATS University, +1 08:00", "PWD Housing Society > Tramri Chowk, +1 09:00"], "turns": [
+      { "say": "need to get to comsats from pwd tomorrow at 8:30 am", "offers": 2 },
+      { "say": "the 9 am one", "ride": "PWD Housing Society > Tramri Chowk, +1 09:00, 1 car" } ] },
+    { "kind": "No ride nearby", "offers": ["G-11 Markaz > NUST, +1 08:00"], "turns": [
+      { "say": "i want to go from pwd to comsats", "offers": 0, "ask": "post" },
+      { "say": "yes", "ask": "time" },
+      { "say": "tomorrow 8 am", "ride": "PWD Housing Society > COMSATS University, +1 08:00, 1 car" } ] },
+    { "kind": "No ride nearby", "offers": [], "turns": [
+      { "say": "pwd se comsats jana hai kal subah 9 baje", "offers": 0, "ask": "post" },
+      { "say": "haan kar do", "ride": "PWD Housing Society > COMSATS University, +1 09:00, 1 car" } ] },
+    { "kind": "No ride nearby", "offers": [], "turns": [
+      { "say": "f-10 to blue area tomorrow 5 pm", "offers": 0, "ask": "post" },
+      { "say": "nahi rehne do", "answer": "nothing|nahi|theek|ok" } ] },
+    { "kind": "No ride nearby", "offers": [], "turns": [
+      { "say": "pwd se comsats jana hai", "offers": 0, "ask": "post" },
+      { "say": "kal subah 7 baje", "ride": "PWD Housing Society > COMSATS University, +1 07:00, 1 car" } ] }
+  ],
   "newPlaces": [
     { "kind": "Sub-sectors and societies: English", "turns": [
       { "say": "I need a ride from I-8/3 to COMSATS tomorrow at 8 am", "ride": "I-8/3 > COMSATS University, +1 08:00, 1 car" } ] },

@@ -19,6 +19,10 @@ export const env = z
     AI_PROVIDER: z.enum(['ollama', 'off'], 'AI_PROVIDER in backend/.env must be ollama or off.').default('ollama'),
     AI_MODEL: z.string().min(1).default('qwen3.5:9b'),
     OLLAMA_URL: z.url().default('http://127.0.0.1:11434'),
+    MAIL_USER: z.string().trim().default(''),
+    MAIL_PASSWORD: z.string().trim().default(''),
+    MAIL_HOST: z.string().trim().min(1).default('smtp.gmail.com'),
+    MAIL_PORT: z.coerce.number().int().positive().default(465),
     PGPASSWORD: z.string().min(1, 'The database password is missing in backend/.env. Run start.cmd, it fills it in.'),
   })
   .parse(process.env);
@@ -39,9 +43,13 @@ export const rules = z
       roadFactor: z.number().min(1),
     }),
     drivers: z.object({ minMinutesBetweenRides: z.number().min(0) }),
+    nearbyRides: z.object({ maxDistanceKm: z.number().min(0), maxMinutesApart: z.number().min(0) }),
     signup: z.object({ onlyEmailDomain: z.string().toLowerCase() }),
   })
   .parse(JSON.parse(readFileSync(join(backendDir, 'config', 'business-rules.json'), 'utf8')));
+
+/** How a service on the internet is doing (emails, notifications). Without settings it is "off". */
+export type ServiceState = 'off' | 'checking' | 'ready' | 'failed';
 
 export type VehicleType = keyof typeof rules.vehicles;
 export const vehicleTypes = ['car', 'bike'] as const satisfies VehicleType[];

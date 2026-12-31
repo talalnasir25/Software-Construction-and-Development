@@ -1,10 +1,13 @@
 // Starts the backend: updates the database tables, loads the places, then listens for the app.
 
+import { join } from 'node:path';
 import { keepAiReady } from './ai/keep-ready.ts';
 import { createApp } from './app.ts';
-import { env } from './config.ts';
+import { backendDir, env } from './config.ts';
 import { loadPlaces } from './locations/load-places.ts';
+import { checkMail } from './mail.ts';
 import { migrate } from './migrate.ts';
+import { startPush } from './notify/firebase.ts';
 import { cancelExpiredRides } from './rides/status.ts';
 import { setUpAdmin } from './users/admin.ts';
 
@@ -23,3 +26,5 @@ server.on('error', (error) => {
 });
 
 if (env.AI_PROVIDER !== 'off') void keepAiReady();
+void checkMail();
+void startPush(join(backendDir, 'firebase'));

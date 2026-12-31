@@ -1,6 +1,7 @@
 // Made-up people for the demo. First and last names are mixed freely, the emails use
 // example.com (a domain nobody can own), and phones and number plates are clearly fake.
 
+import { isCorrectPassword } from '../auth/passwords.ts';
 import { query } from '../db.ts';
 import type { Vehicle } from '../users/users.ts';
 
@@ -36,11 +37,31 @@ const shownOnLoginScreen = [
   { label: 'Driver Naveed (bike)', email: demoEmail('Naveed Lodhi') },
 ];
 
+const checked = new Map<string, Promise<boolean>>(); // checking a password is slow on purpose, and most demo accounts share one hash
+
+function hasDemoPassword(passwordHash: string): Promise<boolean> {
+  const result = checked.get(passwordHash) ?? isCorrectPassword(demoPassword, passwordHash);
+  checked.set(passwordHash, result);
+  return result;
+}
+
+/** Those of [emails] that still have the public password. */
+async function openAccounts(emails: string[]): Promise<Set<string>> {
+  const users = await query<{ email: string; passwordHash: string }>(
+    `SELECT email, password_hash AS "passwordHash" FROM users WHERE email = ANY($1) AND is_active AND role <> 'admin'`,
+    [emails],
+  );
+  const open = await Promise.all(users.map((user) => hasDemoPassword(user.passwordHash)));
+  return new Set(users.filter((_, index) => open[index]).map((user) => user.email));
+}
+
 /** Ready-made logins for the login screen. Empty when the demo data is not loaded. */
 export async function demoLogins() {
-  const emails = shownOnLoginScreen.map((login) => login.email);
-  const found = await query<{ email: string }>('SELECT email FROM users WHERE email = ANY($1) AND is_active', [emails]);
-  return shownOnLoginScreen
-    .filter((login) => found.some((user) => user.email === login.email))
-    .map((login) => ({ ...login, password: demoPassword }));
+  const open = await openAccounts(shownOnLoginScreen.map((login) => login.email));
+  return shownOnLoginScreen.filter((login) => open.has(login.email)).map((login) => ({ ...login, password: demoPassword }));
 }
+
+const demoEmails = new Set([...demoRiders, ...demoDrivers.map((driver) => driver.name)].map(demoEmail));
+
+/** Someone from the demo data whose password is still the public one. So nothing about this account is secret. */
+export const isDemoAccount = async (email: string): Promise<boolean> => demoEmails.has(email) && (await openAccounts([email])).has(email);
