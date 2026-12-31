@@ -135,6 +135,42 @@ test('a place or a time that the rider never said is not booked', async () => {
   }
 });
 
+test('if the AI changes the name of a place, the words of the rider count', async () => {
+  const cases: [string, object, string][] = [
+    ['G-11/2 to COMSATS tomorrow 8 am', { pickup: 'G-11' }, 'G-11/2 to COMSATS University'],
+    ['G-11 to COMSATS tomorrow 8 am', { pickup: 'G-11/3' }, 'G-11 Markaz to COMSATS University'],
+    ['askari 14 to COMSATS tomorrow 8 am', { pickup: 'Askari' }, 'Askari 14 to COMSATS University'],
+    ['G-11 to airport housing society tomorrow 8 am', { dropoff: 'airport' }, 'G-11 Markaz to Airport Housing Society'],
+  ];
+  for (const [text, changes, route] of cases) {
+    const chat = await newChat();
+    useProvider(fake(books(changes)));
+    assert.ok((await chat.say(text)).text.startsWith(`Your ride is booked: ${route}, `), text);
+  }
+});
+
+test('if the words of the rider are not clear, the AI may not choose the place', async () => {
+  const cases: [string, object, string, string][] = [
+    ['bahria town to COMSATS tomorrow 8 am', { pickup: 'Bahria Town Phase 4' }, 'Which "bahria town" do you mean?', 'Bahria Town Phase 1'],
+    ['askari at 10 am tomorrow to COMSATS', { pickup: 'Askari 10', time: '10:00' }, 'Which "askari" do you mean?', 'Askari 14'],
+    ['cantt to COMSATS tomorrow 8 am', { pickup: 'Chaklala Cantt' }, 'Which "cantt" do you mean? If it is none of these, just type it.', 'Chaklala Cantt'],
+    ['hospital to COMSATS tomorrow 8 am', { pickup: 'hospital' }, 'Which "hospital" do you mean? If it is none of these, just type it.', 'PIMS Hospital'],
+  ];
+  for (const [text, changes, question, button] of cases) {
+    const chat = await newChat();
+    useProvider(fake(books(changes)));
+    const answer = await chat.say(text);
+    assert.equal(answer.text, question);
+    assert.ok(answer.choices.includes(button), `${text}: ${answer.choices.join(' | ')}`);
+    assert.equal((await chat.rides()).length, 0);
+    assert.match((await chat.say(button)).text, new RegExp(`^Your ride is booked: ${button} to COMSATS University, `), text);
+  }
+  // nothing like it was said at all
+  const chat = await newChat();
+  useProvider(fake(books({ pickup: 'Bahria Town' })));
+  assert.equal((await chat.say('I need a ride to COMSATS tomorrow 8 am')).text, 'Where should the driver pick you up?');
+});
+
 test('if the AI gets the calendar wrong, the day that the rider said counts', async () => {
   const chat = await newChat();
   useProvider(fake(books({ date: addDays(tomorrow(), 1) })));

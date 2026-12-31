@@ -35,7 +35,8 @@ const pick = <Item>(list: readonly Item[]): Item => list[between(0, list.length 
 const homes = [
   'G-11 Markaz', 'G-10 Markaz', 'G-9 Markaz (Karachi Company)', 'G-13', 'F-10 Markaz', 'F-11 Markaz', 'F-8 Markaz', 'I-8 Markaz',
   'I-10 Markaz', 'E-11', 'B-17 (Multi Gardens)', 'Bhara Kahu', 'Ghauri Town', 'PWD Housing Society', 'Bahria Town Phase 4',
-  'DHA Phase 2', 'Chak Shahzad', 'Saddar', 'Commercial Market', 'Gulberg Greens',
+  'DHA Phase 2', 'Chak Shahzad', 'Saddar', 'Commercial Market', 'Gulberg Greens', 'I-8/3', 'F-11/2', 'Askari 14', 'Chaklala Scheme 3',
+  'Airport Housing Society', 'Soan Garden', 'Bahria Town Phase 8',
 ];
 const goals = [
   'COMSATS University', 'COMSATS University', 'NUST', 'Quaid-i-Azam University', 'Bahria University', 'Air University', 'FAST University',

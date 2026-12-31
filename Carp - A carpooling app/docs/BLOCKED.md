@@ -6,7 +6,7 @@ What could not be finished during the night of 31 December 2026, and what it nee
 
 **Problem:** `start.cmd internet` gets an address from Cloudflare, but the address does not work. Cloudflare's own name servers say that it does not exist, and opening it gives their "Error 1016". The connection from this PC to Cloudflare is fine, and their status page shows no matching problem.
 
-**What I tried:** eight tunnels between 2:47 and 4:31 AM, with the newest version of their program and an older one, both connection types (QUIC and HTTP/2), over IPv4 and IPv6, waiting up to 4 minutes. None became reachable.
+**What I tried:** eleven tunnels between 2:47 and 5:31 AM, with the newest version of their program and an older one, both connection types (QUIC and HTTP/2), over IPv4 and IPv6, waiting up to 4 minutes. None became reachable.
 
 **What works without it:** a phone on the same Wi-Fi as this PC, and a phone on a USB cable.
 
@@ -23,6 +23,8 @@ What could not be finished during the night of 31 December 2026, and what it nee
 ## 2. The test on your real phone
 
 Everything was checked on a virtual Android phone. Your own phone needs you: install the APK, scan the code from `start.cmd`, and book a ride.
+
+Do this soon. From January 2027 on, Google starts to block apps from developers that are not registered, step by step. If your phone already refuses the APK, the README shows the way with a USB cable.
 
 ## 3. Optional: a cloud AI as backup
 

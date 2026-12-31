@@ -3,8 +3,9 @@
 // A wrong guess would change or cancel the wrong ride. So if the words fit no ride, or more than
 // one, the answer is null, and the rider gets a question with one button for each ride.
 
-import { hasName, placesIn, takePlaces, type SearchablePlace } from '../locations/search.ts';
+import type { SearchablePlace } from '../locations/search.ts';
 import type { Ride } from '../rides/rides.ts';
+import { hasName, placesIn, takePlaces } from './places-said.ts';
 import { canMean, islamabadClock, namesTime, otherWords, saysOnlyTime } from './time-check.ts';
 import { asksToCancel, asksToChange, isYes } from './words.ts';
 

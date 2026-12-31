@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkTime } from '../src/ai/time-check.ts';
+import { listedPlaces } from '../src/locations/load-places.ts';
 
 // It is Thursday, 31 December 2026, 3:00 PM in Islamabad. So tomorrow is Friday, 1 January 2027.
 const now = new Date('2026-12-31T15:00:00+05:00');
@@ -100,6 +101,16 @@ test('other numbers do not get in the way', () => {
   assert.equal(check('hum 3 log hain, kal subah 10 baje G-11/4 se F 10', tomorrow, '10:00'), 'ok');
   assert.equal(check('4 people, Bahria Phase 7 to I 8, tomorrow 5 pm, max 900 rupees', tomorrow, '17:00'), 'ok');
   assert.equal(check('call 0300-1234567, tomorrow 6 pm', tomorrow, '18:00'), 'ok');
+});
+
+test('the numbers in the names of our places are no times', () => {
+  for (const name of listedPlaces().flatMap((place) => [place.name, ...place.aliases])) {
+    for (const words of [`kal ${name} se NUST jana hai`, `NUST to ${name}`]) assert.equal(check(words, tomorrow, '08:00'), 'NO_TIME', words);
+  }
+  assert.equal(check('kal askari 10 se subah 8 baje', tomorrow, '08:00'), 'ok');
+  assert.equal(check('askari 10 subah 8 baje kal', tomorrow, '08:00'), 'ok');
+  assert.equal(check('dha 5 pm tomorrow', tomorrow, '17:00'), 'ok');
+  assert.equal(check('tomorrow from g11-4 baje', tomorrow, '16:00'), 'AM_OR_PM');
 });
 
 test('today and tonight', () => {

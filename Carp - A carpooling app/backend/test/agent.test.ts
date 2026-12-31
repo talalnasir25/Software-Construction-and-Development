@@ -80,7 +80,6 @@ test('the backend rules also hold for the AI', async () => {
     ['G-11 to COMSATS tomorrow 8 am for 7 people', { passengers: 7 }, 'TOO_MANY_PASSENGERS'],
     ['G-11 to G-11 tomorrow 8 am', { dropoff: 'g11' }, 'SAME_PLACE'],
     ['Lahore to COMSATS tomorrow 8 am', { pickup: 'Lahore' }, 'PLACE_NOT_FOUND'],
-    ['Bahria Town to COMSATS tomorrow 8 am', { pickup: 'Bahria Town' }, 'SEVERAL_PLACES'],
   ];
   for (const [text, changes, code] of cases) {
     const chat = await newChat();
@@ -91,6 +90,21 @@ test('the backend rules also hold for the AI', async () => {
     assert.ok(last.role === 'tool' && last.result.includes(code), `${text}: ${JSON.stringify(last)}`);
     assert.equal((await chat.rides()).length, 0, text);
   }
+});
+
+test('if a name fits several places, the rider picks one, and the AI is not asked again', async () => {
+  const chat = await newChat();
+  const ai = fake(books({ pickup: 'askari', dropoff: 'bahria town' }));
+  useProvider(ai);
+  const first = await chat.say('kal subah 8 baje askari se bahria town jana hai');
+  assert.equal(first.text, '"askari" se aap ki muraad kaun si jagah hai?');
+  assert.deepEqual(first.choices, Array.from({ length: 14 }, (_, i) => `Askari ${i + 1}`));
+  const second = await chat.say('14 wali');
+  assert.equal(second.text, '"bahria town" se aap ki muraad kaun si jagah hai?');
+  assert.ok(second.choices.includes('Bahria Town Phase 8'));
+  assert.equal((await chat.rides()).length, 0);
+  assert.match((await chat.say('phase 8')).text, /^Aap ki ride book ho gayi: Askari 14 se Bahria Town Phase 8, kal \(.+\) 8:00 AM/);
+  assert.equal(ai.requests.length, 1);
 });
 
 test('the same ride is not booked twice, and a repeated message counts once', async () => {

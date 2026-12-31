@@ -61,6 +61,7 @@ const groups = {
   twoRides: 'With a second ride in the chat',
   moreTwoRides: 'The same, written after that was fixed',
   unusual: 'Unusual sentences, written at the very end',
+  newPlaces: 'Sub-sectors and societies, written when the list of places grew',
 };
 type Group = keyof typeof groups;
 const file = JSON.parse(readFileSync(join(import.meta.dirname, 'requests.json'), 'utf8')) as Record<Group, Request[]> & {

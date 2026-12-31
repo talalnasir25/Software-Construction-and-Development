@@ -4,6 +4,8 @@
 // has to lead to a question, even if the AI is sure that it knows the answer.
 // Understands English and Roman Urdu: "kal subah sarhe 8 baje" is tomorrow, 8:30 AM.
 
+import { baje } from '../locations/search.ts';
+
 /** A date and time as a clock in Islamabad shows them. */
 export interface ClockTime {
   date: string; // 2027-01-05
@@ -83,7 +85,6 @@ const numberWords: Record<string, number> = {
 const toNumber = (word: string): number => numberWords[word] ?? Number(word);
 const anyWord = Object.keys(numberWords).join('|');
 const anyNumber = String.raw`(\d{1,2}|${anyWord})`;
-const baje = 'baje|bajey|bajay|bajy|bjay|bajai|bje|bjy|baj|oclock';
 const isClock = `(?! ?(?:am|pm|:|${baje})\\b)`; // what must not follow a number that is no time
 
 const months = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
@@ -101,16 +102,27 @@ const weekdays: [RegExp, day: number][] = [
 ];
 
 // Numbers that have nothing to do with a time.
+const people = 'log|logo|logon|people|persons?|ppl|pax|passengers?|sawari|seats?|band[aeoy]|afra+d|dost|friends?|bach[aeoy]y?|kids?|of us';
+const subSector = String.raw`(?: ?/ ?\d{1,2}|-\d\b${isClock})?\b`; // the last part of i-8/4 or i8-4, but not in "g11-4 baje"
+const numberedPlaces = '(?:askari|dha|defen[cs]e|chaklala|gulrai?z|gulrez|westridge|(?:bahria|gauri|gh(?:au|ou|o)ri|fazal)(?: town)?|top ?city)'; // Askari 14, DHA 5
 const otherNumbers = [
-  /\b[a-i]-?\d{1,2}(?: ?\/ ?\d{1,2})?\b/, // g-11, f10, i-8/4
-  new RegExp(String.raw`\b[b-i] \d{1,2}(?: ?\/ ?\d{1,2})?\b${isClock}`), // g 11
-  /\b(?:phase|ph|scheme|street|gali|house|block|gate|sector|flat|plot|terminal) ?(?:no |number )?\d+\b/,
+  new RegExp(String.raw`\b[a-io]-?\d{1,2}${subSector}`), // g-11, f10, i-8/4, o-9
+  new RegExp(String.raw`\b[b-i] \d{1,2}${subSector}${isClock}`), // g 11
+  /\b(?:phase|ph|scheme|street|gali|house|block|gate|sector|flat|plot|terminal)[ -]?(?:no |number )?\d+\b/,
+  new RegExp(String.raw`\b${numberedPlaces}[ -]?(?:no |number )?\d{1,2}\b${isClock}`),
   /\b\d+ ?(?:st|nd|rd|th) (?:road|avenue)\b/,
-  /\b\d+ ?(?:log|logo|logon|people|persons?|ppl|pax|passengers?|sawari|seats?|band[aeoy]|afra+d|dost|friends?|bach[aeoy]y?|kids?|of us|kms?)\b/,
+  new RegExp(String.raw`\b\d+ ?(?:${people}|kms?)\b`),
   new RegExp(String.raw`\b(?:hum|ham|we are|we re|family of|group of|total) \d+\b${isClock}`),
   /\b(?:rs|rupees|pkr) ?\d[\d,]*\b|\b\d[\d,]* ?(?:rs|rupees|rupa+y|pkr)\b/,
   /(?<!\d)(?!\d{4}-\d\d?-\d\d?\b)\+?\d[\d-]{8,}\d/, // phone numbers, but not 2027-01-05
 ];
+
+// What makes a number count something. But in "askari 10 subah 8 baje" the morning belongs to the 8, so the 10 is still a part of Askari 10.
+const ownUnit = new RegExp(
+  String.raw`^ ?(?:(?:am|pm|${baje}|${people}|kms?|hours?|hrs?|ghant[aey]+|min(?:ute)?s?|mint|rs|rupees)\b|(?:(?:in the|at) )?(?:${partWords.map(([, words]) => words).join('|')})\b(?!(?: [a-z]+){0,2} \d))`,
+);
+/** Does the number before these words count something, like in "3 log", "8 baje" or "5 in the evening"? Then it is no part of a name. */
+export const countsSomething = (wordsAfter: string): boolean => ownUnit.test(wordsAfter);
 
 /** Lower case, one spelling for "a.m." and "8.30", and letters apart from digits. */
 function simplify(text: string): string {

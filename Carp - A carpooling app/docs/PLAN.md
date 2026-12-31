@@ -420,6 +420,7 @@ My estimate for all steps is 3 to 5 hours of my time. About 9 GB of downloads ru
 | While the tunnel is on, anyone with the address can reach the login page | It is off unless you start it. Only dummy data, limited login attempts, no admin password in Git |
 | Home Wi-Fi traffic is not encrypted (`http`) | Fine for dummy data. The tunnel uses `https` |
 | A new Flutter package doesn't fit this Android setup | Step 4 tests this early. Every package has a simpler replacement |
+| From 2027 on, Google makes phones refuse apps from developers that are not registered | Install the APK some days before the demo. With a USB cable it stays allowed, see the README |
 | Your business model or design changes things later | Rules, theme and AI provider are each in one place |
 | My usage limit or a power cut stops me at night | `PROGRESS.md` shows the last finished step, and I continue from there |
 
@@ -438,7 +439,7 @@ Mine:
 - (assuming) The app keeps the name Carp, and its text is in English. The agent answers in the language the rider uses, English or Roman Urdu.
 - (assuming) One role per account. The admin account comes from the dummy data, so nobody can sign up as admin.
 - (assuming) Any email can sign up, and no confirmation email is sent.
-- (assuming) No live GPS map. Places come from a saved list for Islamabad, plus a few in Rawalpindi.
+- (assuming) No live GPS map. Places come from a saved list for Islamabad and Rawalpindi.
 - (assuming) Distance is the straight line between two places times 1.3.
 - (assuming) Fares until you give me the business model: car Rs 150 plus Rs 50 per km, bike Rs 60 plus Rs 22 per km, 10% commission.
 - (assuming) Payment is cash to the driver, outside the app.
@@ -468,7 +469,10 @@ These wait for your documents: business model details, your own user flows and U
 | The AI answers or uses a tool | If it only talks, it has to fill in a form (7.3) | The local AI often wrote "I am booking your ride" without doing it |
 | The AI knows which ride the rider means | The backend finds it out from the rider's words (7.3) | With two rides in one chat, the AI often changed the wrong one |
 | Every message goes to the AI | Answers to a question with buttons don't (7.3) | It is faster, and the AI has nothing to add there |
-| 40 test chats | 149 | Every mistake that I found became a new test |
+| 40 test chats | 173 | Every mistake that I found became a new test, and the new places got their own chats |
+| About 60 places, only a few of them in Rawalpindi | 395 | The owner asked for all sub-sectors, such as I-8/1 to I-8/4, and for the housing societies of Rawalpindi |
+| The AI asks which place is meant | The backend asks, with one button for each place (`places-said.ts`) | "Askari" or "Bahria Town" can be many places, and the AI may not choose one by itself |
 | `providers/gemini.ts` | Not built | There was no Gemini key |
 | A test with two real AI providers | The local AI, and a scripted one in the tests | The same reason |
 | Internet tunnel | Built, but Cloudflare does not switch the address on | See [BLOCKED.md](BLOCKED.md) |
+| Some file names in section 9 | `001_places.sql`, `session_store.dart`, `ride_widgets.dart`, `admin_lists.dart` and `admin_overview_screen.dart`. Riders and drivers share `my_rides_screen.dart` | They fit the final content better |

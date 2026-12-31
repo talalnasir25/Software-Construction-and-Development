@@ -92,6 +92,23 @@ test('cancelling: if it is not clear, the rider is asked', () => {
   assert.equal(meant('cancel', 'cancel it', [comsats, mosque], null), null, 'a new chat has no last ride');
 });
 
+test('sub-sectors and phases: "G-11" also means G-11/2, but Askari 1 is not Askari 14', () => {
+  const rides = [
+    ride(1, 'G-11/2', 'COMSATS University', '2027-01-01T08:00'),
+    ride(2, 'Askari 14', 'Faisal Mosque', '2027-01-01T17:00'),
+    ride(3, 'Askari 1', 'NUST', '2027-01-02T09:00'),
+  ];
+  const cases: [string, number | undefined][] = [
+    ['cancel the G-11 ride', 1],
+    ['cancel the g11/2 one', 1],
+    ['cancel the g11/3 one', undefined],
+    ['askari 14 wali cancel kar do', 2],
+    ['cancel the askari 1 ride', 3],
+    ['cancel the askari ride', undefined],
+  ];
+  for (const [words, id] of cases) assert.equal(meant('cancel', words, rides)?.id, id, words);
+});
+
 test('changing: the words name one of two rides', () => {
   checkAll('change', [
     ['change the COMSATS ride to 9 am', comsats],

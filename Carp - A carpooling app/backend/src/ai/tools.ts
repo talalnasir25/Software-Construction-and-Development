@@ -11,12 +11,13 @@ import { query } from '../db.ts';
 import { AppError } from '../errors.ts';
 import { faresFor } from '../fares/fares.ts';
 import { allPlaces } from '../locations/places.ts';
-import { identifyPlace, isMentioned, placesIn, type Place, type SearchablePlace } from '../locations/search.ts';
+import { fillers, hasNumber, identifyPlace, namesOf, normalize, type Place, type PlaceAnswer, type SearchablePlace } from '../locations/search.ts';
 import { createRide, planTrip } from '../rides/booking.ts';
 import { findRide, ridesOf, type Ride } from '../rides/rides.ts';
 import { cancelFeeOf, cancelRide } from '../rides/status.ts';
 import type { User } from '../users/users.ts';
 import { cancelButton, clockText, phrases, rideText, routeText, type Language } from './phrases.ts';
+import { familyOf, isMentioned, placesIn, takePlaces } from './places-said.ts';
 import type { ToolCall, ToolSpec } from './provider.ts';
 import { checkTime, fromIslamabadClock, islamabadClock, saysWhen, type TimeCheck } from './time-check.ts';
 import { rideMeant, withoutDescription } from './which-ride.ts';
@@ -105,18 +106,52 @@ async function whichPlace(text: string, which: 'pickup' | 'dropoff', context: To
     const closest = answer.closest.map((place) => place.name);
     return failed('PLACE_NOT_FOUND', `Carp does not know "${text}". Tell the rider and ask for a known place nearby.`, { details: { closest }, choices: closest });
   }
-  let place = answer.status === 'found' ? answer.place : undefined;
-  if (answer.status === 'several') {
-    const said = answer.places.filter((one) => isMentioned(one, context.chat, places));
-    if (said.length !== 1) {
-      const names = answer.places.map((one) => one.name);
-      return failed('SEVERAL_PLACES', `"${text}" can be several places. Ask the rider which one.`, { details: { places: names }, choices: names });
-    }
-    place = said[0];
+
+  if (answer.status === 'found') {
+    const { place } = answer;
+    const names = placesIn(context.words.join(' '), places);
+    if (names.includes(place.name)) return place;
+    // The AI may change a name: "G-11" for G-11/2, or "airport" for Airport Housing Society. The rider's words count.
+    const isInName = (one: SearchablePlace) => namesOf(one).some((name) => ` ${name} `.includes(` ${normalize(text)} `));
+    const related = new Set([...familyOf(place, places), ...places.filter(isInName)].filter((one) => names.includes(one.name)));
+    if (related.size === 1) return [...related][0]!;
+    if (isMentioned(place, context.chat, places)) return place;
+  } else {
+    const said = theOneSaid(answer.places, context, places);
+    if (said) return said;
   }
-  if (isMentioned(place!, context.chat, places)) return place!;
+  const question = askWhichPlace(answer.status === 'found' ? [answer.place] : answer.places, context, places);
+  if (question) return question;
   const ask = which === 'pickup' ? phrases.noPickup() : phrases.noDropoff();
-  return failed('NOT_SAID', `The rider never said the ${which} "${place!.name}".`, { reply: say(context, ask) });
+  return failed('NOT_SAID', `The rider never said the ${which} "${text}".`, { reply: say(context, ask) });
+}
+
+/** The one of these places that the rider has named. The newest message counts most: it may answer "Which Askari do you mean?" */
+function theOneSaid(options: Place[], context: ToolContext, places: SearchablePlace[]): Place | undefined {
+  for (const words of [newestWords(context), context.words.join(' ')]) {
+    const said = options.filter((place) => isMentioned(place, words, places));
+    if (said.length === 1) return said[0];
+  }
+  return undefined;
+}
+
+/**
+ * A question with buttons, if the rider's words can mean one of these places but are not clear: "bahria town" has
+ * many phases, and "cantt" is only a part of Chaklala Cantt. Undefined if the rider said nothing like it.
+ */
+function askWhichPlace(options: Place[], context: ToolContext, places: SearchablePlace[]): ToolOutcome | undefined {
+  const isOption = (place: Place) => options.some((one) => one.id === place.id);
+  const text = context.words.join(' ');
+  const wordsOfOptions = new Set(places.filter(isOption).flatMap(namesOf).flatMap((name) => name.split(' ')));
+  const general = [...new Set(normalize(text).split(' '))].filter((word) => wordsOfOptions.has(word) && !fillers.has(word) && !hasNumber(word));
+  for (const said of [...placesIn(text, places), general.join(' ')]) {
+    const answer = identifyPlace(said, places);
+    const { places: possible, areAll } = answer.status === 'found' ? { places: [answer.place], areAll: false } : answer.status === 'several' ? answer : { places: [], areAll: false };
+    if (!possible.some(isOption)) continue;
+    const names = possible.map((place) => place.name);
+    return failed('SEVERAL_PLACES', `"${said}" can be several places.`, { details: { places: names }, reply: say(context, phrases.whichPlace(said, areAll), names) });
+  }
+  return undefined;
 }
 
 const isOutcome = (value: object): value is ToolOutcome => 'succeeded' in value;
@@ -294,7 +329,8 @@ function onlySaid(changes: Partial<z.infer<typeof details>>, words: string[], pl
     const answer = identifyPlace(name, places);
     return answer.status !== 'found' || isMentioned(answer.place, text, places);
   };
-  const saysNumber = (number: number) => new RegExp(`\\b${number}\\b`).test(text);
+  const { rest } = takePlaces(text, places); // the 2 of "G-11/2" are no two passengers
+  const saysNumber = (number: number) => new RegExp(`\\b${number}\\b`).test(rest);
   return {
     ...(pickup && saysPlace(pickup) && { pickup }),
     ...(dropoff && saysPlace(dropoff) && { dropoff }),
@@ -340,18 +376,18 @@ const searchLocation: Tool = {
     description: 'Finds a place in Islamabad or Rawalpindi. Typos and nicknames are fine.',
     parameters: object({ text: { type: 'string', description: "One place in the rider's own words, for example g11 or comsts" } }),
   },
-  async run(input) {
+  async run(input, context) {
     const { text } = z.object({ text: details.shape.pickup }).parse(input);
-    const answer = identifyPlace(text, await allPlaces());
-    const names = (places: Place[]) => places.map((place) => place.name);
-    switch (answer.status) {
-      case 'found':
-        return { succeeded: true, result: { found: answer.place.name, area: answer.place.area } };
-      case 'several':
-        return { succeeded: true, result: { several: names(answer.places) }, choices: names(answer.places) };
-      case 'not_found':
-        return { succeeded: true, result: { not_found: text, closest: names(answer.closest) }, choices: names(answer.closest) };
+    const places = await allPlaces();
+    const answer = identifyPlace(text, places);
+    if (answer.status === 'not_found') {
+      const closest = answer.closest.map((place) => place.name);
+      return { succeeded: true, result: { not_found: text, closest }, choices: closest };
     }
+    const place = answer.status === 'found' ? answer.place : theOneSaid(answer.places, context, places);
+    if (place) return { succeeded: true, result: { found: place.name, area: place.area } };
+    const { places: several } = answer as Extract<PlaceAnswer, { status: 'several' }>;
+    return askWhichPlace(several, context, places) ?? { succeeded: true, result: { several: several.map((one) => one.name) } };
   },
 };
 

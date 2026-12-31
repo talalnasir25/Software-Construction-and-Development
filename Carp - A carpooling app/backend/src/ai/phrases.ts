@@ -120,6 +120,10 @@ export const phrases = {
   }),
   noPickup: () => ({ english: 'Where should the driver pick you up?', urdu: 'Driver aap ko kahan se le?' }),
   noDropoff: () => ({ english: 'Where do you want to go?', urdu: 'Aap ko kahan jana hai?' }),
+  whichPlace: (name: string, areAll: boolean) => ({
+    english: `Which "${name}" do you mean?${areAll ? '' : ' If it is none of these, just type it.'}`,
+    urdu: `"${name}" se aap ki muraad kaun si jagah hai?${areAll ? '' : ' Koi aur ho to likh dein.'}`,
+  }),
   whichToCancel: (wantsAll: boolean) => ({
     english: wantsAll ? 'I can cancel one ride at a time. Which one first?' : 'Which ride should I cancel?',
     urdu: wantsAll ? 'Main ek waqt mein ek ride cancel kar sakta hoon. Pehle kaun si?' : 'Kaun si ride cancel karun?',

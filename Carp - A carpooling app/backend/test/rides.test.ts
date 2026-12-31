@@ -5,6 +5,7 @@ import { call, newDriver, newRider, query, signUp, useBackend } from './helpers.
 
 const { cancelExpiredRides } = await import('../src/rides/status.ts');
 const { fareFor, percentOf, roadKm } = await import('../src/fares/fares.ts');
+const { listedPlaces, loadPlaces } = await import('../src/locations/load-places.ts');
 
 interface Person {
   token: string;
@@ -55,6 +56,23 @@ useBackend(async () => {
   driver = await onlineDriver();
   g11 = await placeNamed('G-11 Markaz', rider.token);
   comsats = await placeNamed('COMSATS University', rider.token);
+});
+
+test('the app gets all places, and a search gives the whole family of a name', async () => {
+  const names = async (path: string) => (await call('GET', path, undefined, rider.token)).body.places.map((place: any) => place.name);
+  assert.equal((await names('/locations')).length, listedPlaces().length);
+  assert.deepEqual(await names('/locations?search=askari'), Array.from({ length: 14 }, (_, i) => `Askari ${i + 1}`));
+  assert.deepEqual(await names('/locations?search=I-8'), ['I-8 Markaz', 'I-8/1', 'I-8/2', 'I-8/3', 'I-8/4']);
+});
+
+test('a place that leaves the list leaves the app, unless a ride goes there', async () => {
+  await book(); // from G-11 Markaz
+  const left = listedPlaces().filter((place) => !['G-11 Markaz', 'Askari 14'].includes(place.name));
+  await loadPlaces(left);
+  const { places } = (await call('GET', '/locations', undefined, rider.token)).body;
+  assert.equal(places.length, left.length + 1);
+  assert.equal(places.find((place: any) => place.name === 'G-11 Markaz').id, g11);
+  await loadPlaces();
 });
 
 test('fares are whole rupees, rounded up', () => {

@@ -7,11 +7,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { allPlaces } from '../locations/places.ts';
-import { placesIn } from '../locations/search.ts';
 import { findRide, ridesOf } from '../rides/rides.ts';
 import type { User } from '../users/users.ts';
 import { buttonMeant } from './buttons.ts';
 import { languageOf, phrases, type Language } from './phrases.ts';
+import { placesIn } from './places-said.ts';
 import { aiProvider, type AiMessage, type ToolCall, type ToolSpec } from './provider.ts';
 import { clockIn, saysMoreThanTime, saysTime, saysWhen } from './time-check.ts';
 import { calendarFor, callsFrom, forms, runTool, toolSpecs, type Reply, type ToolContext, type ToolOutcome } from './tools.ts';

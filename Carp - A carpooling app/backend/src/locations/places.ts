@@ -1,7 +1,7 @@
 // Places in the database.
 
 import { query } from '../db.ts';
-import type { SearchablePlace } from './search.ts';
+import { byName, type SearchablePlace } from './search.ts';
 
 export interface PlaceWithPosition extends SearchablePlace {
   latitude: number;
@@ -15,7 +15,7 @@ const selectPlaces = `
   LEFT JOIN location_aliases a ON a.location_id = l.id`;
 
 export async function allPlaces(): Promise<PlaceWithPosition[]> {
-  return query<PlaceWithPosition>(`${selectPlaces} GROUP BY l.id ORDER BY l.name`);
+  return (await query<PlaceWithPosition>(`${selectPlaces} GROUP BY l.id`)).sort(byName);
 }
 
 export async function findPlace(id: number): Promise<PlaceWithPosition | null> {

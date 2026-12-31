@@ -115,6 +115,27 @@ test('which place', () => {
   ]);
 });
 
+test('which phase', () => {
+  const askari = Array.from({ length: 14 }, (_, i) => `Askari ${i + 1}`);
+  checkAll(askari, [
+    ['14', 13],
+    ['askari 1', 0],
+    ['wo 14 wali', 13],
+    ['number 4 please', 3],
+    ['the first one', 0],
+    ['14 nahi', null],
+    ['15', null],
+    ['4 baje', null],
+    ['askari', null],
+  ]);
+  checkAll(['Bahria Town Phase 7', 'Bahria Town Phase 8'], [
+    ['phase 8', 1],
+    ['bahria phase 7', 0],
+    ['8 pm', null],
+    ['7 or 8', null],
+  ]);
+});
+
 test('the time in every button can be read, whatever the places are called', () => {
   const pickupAt = new Date('2027-01-02T17:30:00+05:00');
   for (const pickup of places) {

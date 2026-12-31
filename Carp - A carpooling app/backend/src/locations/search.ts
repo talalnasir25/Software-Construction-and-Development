@@ -1,4 +1,4 @@
-// Finds a place from what people really type: "g11", "comsts", "faisal masjid".
+// Finds a place from what people really type: "g11", "i8-3", "comsts", "faisal masjid".
 // Letters may contain typos. Numbers may not: G-10 is never a typo of G-11.
 
 export interface Place {
@@ -17,23 +17,76 @@ export interface PlaceMatch {
   score: number; // 0 to 100
 }
 
-/** "G 11/4 Markaz!" becomes "g-11 markaz". */
+const plain = ({ id, name, area, city }: Place): Place => ({ id, name, area, city });
+
+const { compare } = new Intl.Collator('en', { numeric: true });
+/** F-6 comes before F-10, and Askari 2 before Askari 14. */
+export const byName = (a: Place, b: Place): number => compare(a.name, b.name);
+
+// ------------------------------------------------------------- One spelling
+
+/** "O'clock" in Roman Urdu, in the spellings that riders use. */
+export const baje = 'baje|bajey|bajay|bajy|bjay|bajai|bje|bjy|baj|oclock';
+const isTime = new RegExp(`^ ?(?:[ap]m|${baje})\\b`);
+
+// g11, g-11 or g 11, and with a sub-sector: g11/4, g-11 / 4 or g11-4
+const sectorForms = /\b([b-i])( ?[-–] ?| )?(\d{1,2})(?![\d:])(?: ?\/ ?(\d{1,2})(?!\d)|[-–]([1-9])(?![\d:]))?/g;
+
+function toSector(match: string, letter: string, gap: string, number: string, slash: string | undefined, dash: string | undefined, start: number, text: string): string {
+  if (isTime.test(text.slice(start + match.length)) && !slash) {
+    if (dash) return ` ${letter}_${number} ${dash}`; // "g11-4 baje" is G-11 at 4
+    if (gap === ' ') return match; // "can i 8 baje"
+  }
+  const part = slash ?? dash;
+  return ` ${letter}_${number}${part ? `|${part}` : ''} `; // with signs that nobody types, see below
+}
+
+const numberWords = [
+  ['one'], ['two', 'ii'], ['three', 'iii'], ['four', 'iv'], ['five', 'v'], ['six', 'vi'], ['seven', 'vii'], ['eight', 'viii'], ['nine', 'ix'],
+  ['ten', 'x'], ['eleven', 'xi'], ['twelve', 'xii'], ['thirteen', 'xiii'], ['fourteen', 'xiv'],
+];
+const numberedWords = new RegExp(String.raw`\b(phase|scheme|askari|dha) (${numberWords.flat().join('|')})\b`, 'g');
+
+/** "G 11/4 Markaz!" becomes "g-11/4 markaz", and "Defence Ph-II" becomes "dha phase 2". */
 export function normalize(text: string): string {
   return text
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[^a-z0-9/]+/g, ' ')
-    .replace(/\b([a-i]) ?(\d{1,2})( ?\/ ?\d{1,2})?(?!\d)/g, '$1-$2 ') // sectors; the part after "/" is dropped
-    .replace(/\//g, ' ')
+    .replace(/[_|]/g, ' ')
+    .replace(sectorForms, toSector)
+    .replace(/(\d)\.(\d\d)(?!\d)/g, '$1:$2') // 8.30 and 8:30 stay one word, so they are never the 8 of Askari 8
+    .replace(/[^a-z0-9:_|]+|(?<!\d):|:(?!\d\d)/g, ' ')
+    .replace(/\b([a-z]{2,})(?=\d)/g, '$1 ') // askari14
+    .replace(/(\d)(?=(?:se|say|ko|to|tak|ke|ka|ki)\b)/g, '$1 ') // 14se
+    .replace(/\bph\b/g, 'phase')
+    .replace(/\bdefen[cs]e\b/g, 'dha')
+    .replace(/\b(?:ghouri|ghori|gauri)\b/g, 'ghauri')
+    .replace(/\bdhok\b/g, 'dhoke')
+    .replace(numberedWords, (_match, word: string, number: string) => `${word} ${numberWords.findIndex((words) => words.includes(number)) + 1}`)
+    .replace(/_/g, '-')
+    .replace(/\|/g, '/')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-const isSector = (word: string) => /^[a-i]-\d{1,2}$/.test(word);
-const hasNumber = (word: string) => /\d/.test(word);
+// The names in the list are needed again and again, so each one is only normalized once.
+const normalized = new Map<string, string>();
+function knownName(name: string): string {
+  let result = normalized.get(name);
+  if (result === undefined) normalized.set(name, (result = normalize(name)));
+  return result;
+}
+/** The name and the nicknames of a place, normalized. */
+export const namesOf = (place: SearchablePlace): string[] => [place.name, ...place.aliases].map(knownName);
+
+export const isSector = (word: string): boolean => /^[b-i]-\d{1,2}$/.test(word); // g-11
+export const isSubSector = (word: string): boolean => /^[b-i]-\d{1,2}\/\d{1,2}$/.test(word); // g-11/4
+export const hasNumber = (word: string): boolean => /\d/.test(word);
+
+// ------------------------------------------------------------ Special words
 
 // Words that say nothing about which place is meant.
-const fillers = new Set(
+export const fillers = new Set(
   'islamabad isb rawalpindi pindi rwp pakistan sector area near nazdeek ke ka ki paas pas se tak the in at of main mein wala wali'.split(' '),
 );
 const sectorWords = new Set(['markaz', 'market', 'chowk', 'bazar', 'bazaar', 'center', 'centre']);
@@ -42,6 +95,26 @@ const notOurPlaces = new Set(
   ('karachi lahore peshawar murree multan faisalabad quetta taxila attock wah gujranwala sialkot abbottabad jhelum hyderabad swat ' +
     'ghar home house office daftar hostel yahan here wahan there my mera mere meri').split(' '),
 );
+// "My house" or "a silver car" is no place that we know, even if only one of our places has that word.
+export const generalWords = new Set(
+  // kinds of places
+  ('house home housing ghar park garden gardens bagh mosque masjid village society colony scheme hotel station stadium university uni institute ' +
+    'hospital clinic mall museum town city phase zone valley hills villas camp complex cantt cantonment mohalla market markaz bazar bazaar ' +
+    'mandi center centre chowk mor mod more morr road avenue highway interchange bridge pul phatak point stop adda terminal bus train railway ' +
+    // other everyday words in the names, like in "Holy Family Hospital" or "Shah Allah Ditta"
+    'agriculture air allah and bara blue capital civil combined company cricket doctors family food foundation fruit general gold greens ' +
+    'international kahan kala khana lal lines media military model modern muslim national new number old open pani police raja range red river ' +
+    'sabzi silver sir sixth smart super thanda top view women ' +
+    // and words that only look like a name: "mangal" is Tuesday and no typo of Dhoke Gangal
+    'bangla church dawat doctor document documents found garam green mangal mareez moment parking patient payment rasta safar shall share shift ' +
+    'shukriya teach tenth wapis').split(' '),
+);
+
+// "House 12, Street 5, I-8/3": only the last part is a place on our list.
+const address = /\b(?:(?:house|makan|flat|apartment|plot|shop|floor|block|street|st|gali|lane)(?: (?:no|number))? (?:\d{1,4}[a-z]?|[a-z])|sector [a-z])(?!\S)/g;
+const withoutAddress = (text: string): string => text.replace(address, '').replace(/\s+/g, ' ').trim() || text;
+
+// ------------------------------------------------------------- Similar words
 
 /** Number of typing mistakes between two words. Two swapped letters count as one. */
 function typos(a: string, b: string): number {
@@ -58,170 +131,166 @@ function typos(a: string, b: string): number {
   return rows[a.length]![b.length]!;
 }
 
-const similarity = (a: string, b: string): number => 1 - typos(a, b) / Math.max(a.length, b.length);
+export const similarity = (a: string, b: string): number => 1 - typos(a, b) / Math.max(a.length, b.length);
 
 /** How alike two words are, from 0 to 1. */
-function alike(typed: string, known: string): number {
+export function alike(typed: string, known: string): number {
   if (typed === known) return 1;
+  if (/^\d+$/.test(typed) && /^\d+[a-c]$/.test(known) && known.startsWith(typed)) return 0.9; // "phase 4" can be 4A or 4B
   if (hasNumber(typed) || hasNumber(known) || typed.length < 3) return 0;
   if (known.startsWith(typed)) return 0.9;
+  const least = typed[0] === known[0] ? 0.6 : 0.75;
+  const [shorter, longer] = [typed.length, known.length].sort((a, b) => a - b) as [number, number];
+  if (shorter / longer < least) return 0; // saves most of the work
   const score = similarity(typed, known);
-  return score >= (typed[0] === known[0] ? 0.6 : 0.75) ? score : 0;
+  return score >= least ? score : 0;
 }
 
 const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
+type Likeness = typeof alike;
+
+/** The same for one search. A word that is right already is hardly a typo or the start of another one: "dha" means DHA, not Dhamial. */
+function likenessFor(words: string[], places: SearchablePlace[]): Likeness {
+  const right = new Set(words.filter((word) => places.some((place) => namesOf(place).some((name) => ` ${name} `.includes(` ${word} `)))));
+  const before = new Map<string, number>(); // many places share their words, so this saves most of the work
+  return (typed, known) => {
+    const pair = `${typed} ${known}`;
+    let score = before.get(pair);
+    if (score === undefined) before.set(pair, (score = alike(typed, known) * (typed !== known && right.has(typed) ? 0.7 : 1)));
+    return score;
+  };
+}
+
 /** Compares the typed words with one name of a place. */
-function scoreName(typed: string[], name: string): number {
+function scoreName(typed: string[], name: string, likeness: Likeness): number {
   const known = name.split(' ');
   const joinedTyped = typed.join('');
   const joinedKnown = known.join('');
   if (joinedTyped === joinedKnown) return 100; // also "blue area" and "bluearea"
 
-  const best = typed.map((word) => Math.max(...known.map((other) => alike(word, other))));
-  const covered = known.filter((other) => typed.some((word) => alike(word, other) > 0)).length / known.length;
+  const best = typed.map((word) => Math.max(...known.map((other) => likeness(word, other))));
+  const covered = known.filter((other) => typed.some((word) => likeness(word, other) > 0)).length / known.length;
   const byWords = 75 * average(best) + 25 * covered;
-  const byLetters = hasNumber(joinedTyped) || hasNumber(joinedKnown) ? 0 : 95 * alike(joinedTyped, joinedKnown);
+  const byLetters = hasNumber(joinedTyped) || hasNumber(joinedKnown) ? 0 : 95 * likeness(joinedTyped, joinedKnown);
   return Math.max(byWords, byLetters);
 }
 
-function scorePlace(typed: string[], place: SearchablePlace): number {
-  const names = [place.name, ...place.aliases].map(normalize);
-  const byName = Math.max(...names.map((name) => scoreName(typed, name)));
-
-  // "comsats university park road": the words may be spread over the name, its nicknames and its area.
+function scoreWords(typed: string[], place: SearchablePlace, likeness: Likeness): number {
+  const names = namesOf(place);
   const nameWords = names.flatMap((name) => name.split(' '));
-  const allWords = [...nameWords, ...normalize(`${place.area} ${place.city}`).split(' ')];
-  const mentionsName = typed.some((word) => nameWords.some((other) => alike(word, other) > 0));
-  const byAll = mentionsName ? 85 * average(typed.map((word) => Math.max(...allWords.map((other) => alike(word, other))))) : 0;
+  const allWords = [...nameWords, ...knownName(`${place.area} ${place.city}`).split(' ')];
+  // "Sunny Road" is no other road: a word that is not general has to fit.
+  const isLikeOneOf = (word: string, others: string[]) => others.some((other) => likeness(word, other) > 0);
+  const special = typed.filter((word) => !generalWords.has(word) && !hasNumber(word));
+  const joinedNames = names.map((name) => name.replaceAll(' ', '')); // "bluearea"
+  if (special.length && !special.some((word) => isLikeOneOf(word, [...allWords, ...joinedNames]))) return 0;
+
+  const byName = Math.max(...names.map((name) => scoreName(typed, name, likeness)));
+  // "comsats university park road": the words may be spread over the name, its nicknames and its area.
+  const mentionsName = typed.some((word) => isLikeOneOf(word, nameWords));
+  const byAll = mentionsName ? 85 * average(typed.map((word) => Math.max(...allWords.map((other) => likeness(word, other))))) : 0;
   return Math.max(byName, byAll);
 }
 
+// ---------------------------------------------------------------- The search
+
 /** The best places for a search text, best first. */
 export function searchPlaces(text: string, places: SearchablePlace[], limit = 8): PlaceMatch[] {
-  const whole = normalize(text);
-  if (!whole) return [];
-  const plain = ({ id, name, area, city }: SearchablePlace): Place => ({ id, name, area, city });
-
-  // 1. Exactly a name or a nickname
-  const exact = places.filter((place) => [place.name, ...place.aliases].some((name) => normalize(name) === whole));
-  if (exact.length) return exact.map((place) => ({ place: plain(place), score: 100 }));
-
+  const whole = withoutAddress(normalize(text));
   const words = whole.split(' ').filter((word) => !fillers.has(word));
-  if (!words.length || words.every((word) => notOurPlaces.has(word))) return [];
+  const isElsewhere = words.every((word) => !word || notOurPlaces.has(word));
 
-  // 2. Only a sector, perhaps with "markaz": the place that is named after it
-  const sectors = words.filter(isSector);
-  if (sectors.length === 1 && words.every((word) => word === sectors[0] || sectorWords.has(word))) {
-    const named = places.filter((place) => [place.name, ...place.aliases].some((name) => normalize(name).split(' ')[0] === sectors[0]));
-    const found = named.length ? named : places.filter((place) => normalize(place.area) === sectors[0]);
-    const score = named.length === 1 ? 98 : 80;
-    return found.slice(0, limit).map((place) => ({ place: plain(place), score }));
-  }
+  const sector = words.find((word) => isSector(word) || isSubSector(word));
+  const isOnlySector = sector && words.every((word) => word === sector || sectorWords.has(word) || notOurPlaces.has(word));
+  const others = whole.split(' ').filter((word) => word !== sector);
+  const landmarks = [others.join(' '), others.filter((word) => !fillers.has(word)).join(' ')]; // "pims" in "pims g-8/3"
 
-  // 3. Similar words
-  return places
-    .map((place) => ({ place: plain(place), score: Math.round(scorePlace(words, place)) }))
-    .filter((match) => match.score >= 50)
-    .sort((a, b) => b.score - a.score || a.place.name.localeCompare(b.place.name))
+  const likeness = likenessFor(words, places);
+  const similar = (place: SearchablePlace) => Math.min(95, scoreWords(words, place, likeness));
+  const score = (place: SearchablePlace): number => {
+    const names = namesOf(place);
+    if (names.includes(whole)) return 100;
+    if (isElsewhere) return 0;
+    if (sector) {
+      const isNamedAfterIt = names.some((name) => name.split(' ')[0] === sector);
+      if (isOnlySector) return isNamedAfterIt ? 98 : names[0]!.startsWith(`${sector}/`) ? 60 : 0;
+      if (names.some((name) => landmarks.includes(name))) return 95;
+      // Something unknown in a known sector is only worth a question.
+      return isNamedAfterIt ? Math.max(65, similar(place)) : Math.min(65, similar(place));
+    }
+    return Math.max(similar(place), knownName(place.area) === whole ? 60 : 0);
+  };
+
+  const matches = places.map((place) => ({ place: plain(place), score: Math.round(score(place)) }));
+  // After an exact hit only names that go on with the same words are useful: "Ghauri Town", then its phases.
+  const least = !isOnlySector && matches.some((match) => match.score === 100) ? 80 : 50;
+  return matches
+    .filter((match) => match.score >= least)
+    .sort((a, b) => b.score - a.score || byName(a.place, b.place))
     .slice(0, limit);
 }
 
 export type PlaceAnswer =
   | { status: 'found'; place: Place }
-  | { status: 'several'; places: Place[] }
+  | { status: 'several'; places: Place[]; areAll: boolean } // not all, if there are too many for a question
   | { status: 'not_found'; closest: Place[] };
+
+const mostPlaces = 14; // Askari 1 to 14
+const mostExamples = 5;
 
 /** One clear place, several possible ones, or none. Used by the AI agent, which must never guess. */
 export function identifyPlace(text: string, places: SearchablePlace[]): PlaceAnswer {
-  const [best, second, ...rest] = searchPlaces(text, places, 6);
-  if (!best || best.score < 70) {
-    const guesses = [best, second].filter((match) => match !== undefined);
-    return { status: 'not_found', closest: guesses.length ? guesses.map((match) => match.place) : neighbours(text, places) };
-  }
+  const whole = normalize(text);
+  const exact = places.filter((place) => namesOf(place).includes(whole));
+  if (exact.length === 1) return { status: 'found', place: plain(exact[0]!) };
+
+  const matches = searchPlaces(text, places, places.length);
+  const [best, second] = matches;
+  if (!best || best.score < 70) return { status: 'not_found', closest: closestTo(text, matches, places) };
   const isClear = !second || best.score - second.score >= 10 || (best.score >= 98 && second.score < 98);
   if (isClear) return { status: 'found', place: best.place };
-  const alikeOnes = [best, second!, ...rest].filter((match) => best.score - match.score < 10);
-  return { status: 'several', places: alikeOnes.slice(0, 4).map((match) => match.place) };
+
+  const possible = matches.filter((match) => best.score - match.score < 10).map((match) => match.place);
+  const isGeneral = whole.split(' ').every((word) => generalWords.has(word) || fillers.has(word)); // "hospital"
+  const areAll = possible.length <= (isGeneral ? mostExamples : mostPlaces);
+  return { status: 'several', places: areAll ? possible.sort(byName) : possible.slice(0, mostExamples), areAll };
 }
 
-// "My house" or "a hotel" is no place that we know, even if only one of our places has that word.
-const generalWords = new Set(
-  ('house home park garden gardens mosque masjid village society colony scheme hotel station stadium university uni hospital clinic mall town ' +
-    'phase chowk market markaz bazar bazaar center centre road avenue highway terminal bus train railway museum food super open new old city ' +
-    'and ghar kahan shift').split(' '),
-);
-
-/** Stricter than the search: short words must be right, only longer ones may have a typo. */
-function isWordSaid(said: string[], known: string): boolean {
-  return said.some((word) => {
-    if (word === known) return true;
-    const length = Math.min(word.length, known.length);
-    return length >= 5 && !generalWords.has(word) && !hasNumber(word) && !hasNumber(known) && similarity(word, known) >= (length >= 7 ? 0.6 : 0.75);
-  });
-}
-
-/**
- * Did someone really say this place in these words? Stops the AI from making up a pickup.
- * Either a whole name was said ("bahria phase 4"), or a word that only this place has ("faisal").
- */
-export function isMentioned(place: Place, words: string, places: SearchablePlace[]): boolean {
-  const single = normalize(words).split(' ');
-  const said = [...single, ...single.map((word, index) => word + (single[index + 1] ?? ''))]; // "com sats" is "comsats"
-  const wordsOf = (other: SearchablePlace) => [other.name, ...other.aliases].map((name) => normalize(name).split(' '));
-
-  const names = wordsOf(places.find((other) => other.id === place.id)!);
-  if (names.some((name) => name.every((word) => isWordSaid(said, word)) || isWordSaid(said, name.join('')))) return true;
-  const others = new Set(places.filter((other) => other.id !== place.id).flatMap(wordsOf).flat());
-  return names.flat().some((word) => word.length > 2 && !others.has(word) && !fillers.has(word) && !generalWords.has(word) && isWordSaid(said, word));
-}
-
-/**
- * The places that a text seems to name, in the same order. Only a hint for the AI agent: it can
- * miss a bad typo, and every booking is checked with identifyPlace and isMentioned anyway.
- */
-export const placesIn = (text: string, places: SearchablePlace[]): string[] => takePlaces(text, places).found;
-
-/** The same, together with all the words that belong to no place. */
-export function takePlaces(text: string, places: SearchablePlace[]): { found: string[]; rest: string } {
+/** What to suggest for an unknown place. */
+function closestTo(text: string, matches: PlaceMatch[], places: SearchablePlace[]): Place[] {
   const words = normalize(text).split(' ');
-  const names = new Set(places.flatMap((place) => [place.name, ...place.aliases]).map(normalize));
-  const found: string[] = [];
-  const rest: string[] = [];
-  for (let start = 0; start < words.length; start++) {
-    const word = words[start]!;
-    let length = [5, 4, 3, 2, 1].find((size) => start + size <= words.length && names.has(words.slice(start, start + size).join(' ')));
-    if (length === undefined) {
-      const isLikeAPlace = word.length >= 5 && !hasNumber(word) && !generalWords.has(word) && (searchPlaces(word, places, 1)[0]?.score ?? 0) >= 80;
-      if (!isSector(word) && !isLikeAPlace) {
-        rest.push(word);
-        continue;
-      }
-      length = 1;
-      while (generalWords.has(words[start + length] ?? '')) length += 1; // "bahria town"
-    }
-    const said = words.slice(start, start + length).join(' ');
-    const answer = identifyPlace(said, places);
-    found.push(answer.status === 'found' ? answer.place.name : said);
-    start += length - 1;
-  }
-  return { found, rest: rest.join(' ') };
+  const sector = words.find((word) => isSector(word) || isSubSector(word));
+  if (sector) return closestSectors(sector, places);
+
+  // "Askari 15": suggest 14 and 13, and not 1 and 2
+  const numberIn = (name: string) => Number(/(\d+)[a-c]?$/.exec(normalize(name))?.[1] ?? 0);
+  const steps = (place: Place) => Math.abs(numberIn(place.name) - numberIn(text));
+  const isArea = matches.some((match) => knownName(match.place.area) === words.join(' ')); // "murree road"
+  return matches
+    .toSorted((a, b) => b.score - a.score || (numberIn(text) ? steps(a.place) - steps(b.place) : 0))
+    .slice(0, isArea ? mostExamples : 2)
+    .map((match) => match.place);
 }
 
-/** Is a name from placesIn part of this text? Only as whole words, so F-1 is not in "F-11 Markaz". */
-export const hasName = (text: string, name: string): boolean => ` ${normalize(text)} `.includes(` ${normalize(name)} `);
+/** For G-11/7 the rest of G-11, and for F-12, which is not on our list, F-11 and F-10. */
+function closestSectors(wanted: string, places: SearchablePlace[]): Place[] {
+  const [sector, part] = wanted.split('/') as [string, string?];
+  const inSectors = places.flatMap((place) => {
+    const first = namesOf(place).map((name) => name.split(' ')[0]!).find((word) => isSector(word) || isSubSector(word));
+    return first ? [{ place: plain(place), first }] : [];
+  });
+  const same = inSectors.filter(({ first }) => first === wanted || first.split('/')[0] === sector);
+  const exact = same.find(({ first }) => part && first === wanted);
+  if (exact) return [exact.place];
+  if (same.length) return same.map(({ place }) => place).sort(byName).slice(0, mostExamples);
 
-/** G-12 is not in the list, so suggest G-11 and G-13. */
-function neighbours(text: string, places: SearchablePlace[]): Place[] {
-  const sector = normalize(text).split(' ').find(isSector);
-  if (!sector) return [];
   const [letter, number] = sector.split('-') as [string, string];
-  return places
-    .map((place) => ({ place, sector: normalize(place.area) }))
-    .filter((item) => isSector(item.sector) && item.sector.startsWith(`${letter}-`))
-    .map((item) => ({ ...item, steps: Math.abs(Number(item.sector.slice(2)) - Number(number)) }))
-    .filter((item) => item.steps <= 2)
+  return inSectors
+    .filter(({ first }) => isSector(first) && first.startsWith(`${letter}-`))
+    .map(({ place, first }) => ({ place, steps: Math.abs(Number(first.slice(2)) - Number(number)) }))
+    .filter(({ steps }) => steps <= 2)
     .sort((a, b) => a.steps - b.steps)
     .slice(0, 2)
-    .map(({ place: { id, name, area, city } }) => ({ id, name, area, city }));
+    .map(({ place }) => place);
 }

@@ -254,6 +254,17 @@ test('with two rides, only the one that is meant is changed, and only as the rid
   assert.deepEqual((await chat.rides()).map((one) => one.id), [comsats.id, ride.id]);
 });
 
+test('the number of a sector or a phase is no number of passengers', async () => {
+  const chat = await newChat();
+  useProvider(fake(books()));
+  await chat.say('G-11 to COMSATS tomorrow 8 am');
+  useProvider(fake(uses('change_booking', { pickup: 'G-11/2', dropoff: 'comsats', passengers: 2 })));
+  const { ride } = await chat.say('change the pickup to G-11/2');
+  assert.deepEqual([ride.pickup.name, ride.passengers], ['G-11/2', 1]);
+  useProvider(fake(uses('change_booking', { passengers: 3 })));
+  assert.equal((await chat.say('change it, we are 3')).ride.passengers, 3);
+});
+
 test('a change is no second ride, even if the AI uses the wrong tool', async () => {
   const { chat, centaurus } = await chatWithTwoRides();
   useProvider(fake(books({ time: '09:00' })));

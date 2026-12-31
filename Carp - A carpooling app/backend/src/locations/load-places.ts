@@ -17,24 +17,37 @@ const placeList = z.array(
     aliases: z.array(z.string()),
   }),
 );
+export type ListedPlace = z.infer<typeof placeList>[number];
 
-export async function loadPlaces(): Promise<number> {
-  const file = join(backendDir, 'db', 'seed', 'locations.json');
-  const places = placeList.parse(JSON.parse(readFileSync(file, 'utf8')));
+export const listedPlaces = (): ListedPlace[] =>
+  placeList.parse(JSON.parse(readFileSync(join(backendDir, 'db', 'seed', 'locations.json'), 'utf8')));
 
+export async function loadPlaces(places = listedPlaces()): Promise<number> {
   await inTransaction(async (db) => {
     await db.query('DELETE FROM location_aliases');
-    for (const place of places) {
-      const { rows } = await db.query(
-        `INSERT INTO locations (name, area, city, latitude, longitude) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (name) DO UPDATE SET area = $2, city = $3, latitude = $4, longitude = $5
-         RETURNING id`,
-        [place.name, place.area, place.city, place.latitude, place.longitude],
-      );
-      for (const alias of place.aliases) {
-        await db.query('INSERT INTO location_aliases (location_id, alias) VALUES ($1, $2)', [rows[0].id, alias]);
-      }
-    }
+    // A place that left the list also leaves the app. Only rides that go there keep it.
+    await db.query(
+      `DELETE FROM locations l
+       WHERE l.name <> ALL ($1) AND NOT EXISTS (SELECT 1 FROM rides r WHERE l.id IN (r.pickup_id, r.dropoff_id))`,
+      [places.map((place) => place.name)],
+    );
+    // One statement for the whole list, that is much faster than one for each place.
+    const list = JSON.stringify(places);
+    await db.query(
+      `INSERT INTO locations (name, area, city, latitude, longitude)
+       SELECT name, area, city, latitude, longitude
+       FROM jsonb_to_recordset($1) AS p (name text, area text, city text, latitude float8, longitude float8)
+       ON CONFLICT (name) DO UPDATE
+       SET area = excluded.area, city = excluded.city, latitude = excluded.latitude, longitude = excluded.longitude`,
+      [list],
+    );
+    await db.query(
+      `INSERT INTO location_aliases (location_id, alias)
+       SELECT l.id, alias
+       FROM jsonb_to_recordset($1) AS p (name text, aliases jsonb)
+       JOIN locations l ON l.name = p.name, jsonb_array_elements_text(p.aliases) AS alias`,
+      [list],
+    );
   });
   return places.length;
 }

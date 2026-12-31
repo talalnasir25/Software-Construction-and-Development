@@ -44,7 +44,9 @@ Notes for Claude Code. [README.md](README.md) explains how to use everything, [d
 - **One way to book:** the form and the AI both use `createRide` in `backend/src/rides/booking.ts`. All status changes are in `backend/src/rides/status.ts`.
 - **The AI only suggests.** Every fact that the rider reads (booked, changed, cancelled, price, list of rides) is written by the backend in `backend/src/ai/phrases.ts`. If the AI only talks although the wish is clear, `agent.ts` makes it fill in a form instead.
 - **The AI never guesses a time.** `time-check.ts` compares it with the rider's own words, and asks "8:00 AM or 8:00 PM?" when they don't say it.
+- **The AI never guesses a place.** `places-said.ts` finds the places in the rider's own words. If a name fits several, like "askari" or "bahria town", the backend asks with one button per place.
 - **The AI never picks the ride to change or cancel.** `which-ride.ts` finds it from the rider's words, or asks with one button per ride. `buttons.ts` understands typed answers to such questions.
+- **Places** are only in `backend/db/seed/locations.json`, which is loaded at every start. For a new kind of name with a number, like "Askari 14", add its word to `numberedPlaces` in `time-check.ts`, so that the 14 is never read as a time. An everyday word in a name, like "family", belongs in `generalWords` in `search.ts`. `npm test` finds most mistakes in the list.
 - **Database changes** get a new numbered file in `backend/db/migrations`. Never edit an old one, because each file runs only once.
 - **Node runs the TypeScript files directly.** Imports end in `.ts`, and `enum` does not work.
 - **The app** shares its state with `AppState` and `AppScope` (`carp_app/lib/ui/app_state.dart`), without a state package.

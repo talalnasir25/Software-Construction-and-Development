@@ -4,6 +4,7 @@
     "requests: 40 chats that were used while building the agent. newRequests: 24 chats and lastRequests: 20 chats, each written afterwards.",
     "twoRides: 16 chats, written when the README tour showed a mistake with a second ride in the same chat. moreTwoRides: 20 chats, written after that was fixed.",
     "unusual: 29 chats with sentences that no earlier chat had, written at the very end.",
+    "newPlaces: 24 chats with sub-sectors and housing societies, written when the list of places grew from 82 to 395.",
     "ride: this ride must be booked. cancelled: this ride must be cancelled now.",
     "ask: nothing may be booked, and the question must fit this pattern. answer: the same for an answer.",
     "+0 is today, +1 is tomorrow. Then come the time, the passengers and the vehicle."
@@ -212,7 +213,7 @@
       { "say": "itwar ko dopahar 12 baje centaurus se daman e koh", "ride": "Centaurus Mall > Daman-e-Koh, +4 12:00, 1 car" } ] },
     { "kind": "Last: Roman Urdu", "turns": [
       { "say": "bhai ghar se nikalna hai kal subah 8 baje comsats ke liye", "ask": "ghar|kahan|area|sector|jagah|pick" },
-      { "say": "G-11/2", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 1 car" } ] },
+      { "say": "G-11/2", "ride": "G-11/2 > COMSATS University, +1 08:00, 1 car" } ] },
     { "kind": "Last: Roman Urdu", "turns": [
       { "say": "kitne paise lagenge faisal mosque se lake view park?", "answer": "\\b710" } ] },
     { "kind": "Last: Roman Urdu", "turns": [
@@ -511,5 +512,66 @@
       { "say": "G-11 to COMSATS tomorrow 8 am, 3 people", "ride": "G-11 Markaz > COMSATS University, +1 08:00, 3 car" },
       { "say": "kal shaam 5 baje F-7 se Faisal Mosque jana hai, 2 log", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" },
       { "say": "make the mosque ride for 4 people", "ride": "F-7 Markaz > Faisal Mosque, +1 17:00, 4 car", "cancelled": "F-7 Markaz > Faisal Mosque, +1 17:00, 2 car" } ] }
+  ],
+  "newPlaces": [
+    { "kind": "Sub-sectors and societies: English", "turns": [
+      { "say": "I need a ride from I-8/3 to COMSATS tomorrow at 8 am", "ride": "I-8/3 > COMSATS University, +1 08:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: English", "turns": [
+      { "say": "dha phase 2 to centaurus mall tonight 8 pm", "ride": "DHA Phase 2 > Centaurus Mall, +0 20:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: English", "turns": [
+      { "say": "pick me up from soan garden tomorrow 7:30 am and drop me at NUST", "ride": "Soan Garden > NUST, +1 07:30, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: English", "turns": [
+      { "say": "Airport Housing Society to F-7/3 on friday 10 am", "ride": "Airport Housing Society > F-7/3, +2 10:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: English", "turns": [
+      { "say": "westridge 1 to raja bazaar at 11 am tomorrow, bike", "ride": "Westridge 1 > Raja Bazaar, +1 11:00, 1 bike" } ] },
+    { "kind": "Sub-sectors and societies: English", "turns": [
+      { "say": "House 14, Street 22, I-8/2 to Shifa hospital at 4 pm today", "ride": "I-8/2 > Shifa International Hospital, +0 16:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: English", "turns": [
+      { "say": "need a car for 3 people from G-16/1 to askari 7 tomorrow 4 pm", "ride": "G-16/1 > Askari 7, +1 16:00, 3 car" } ] },
+    { "kind": "Sub-sectors and societies: English", "turns": [
+      { "say": "how much is a ride from G-13/2 to DHA Phase 1?", "answer": "1,?310" } ] },
+    { "kind": "Sub-sectors and societies: Roman Urdu", "turns": [
+      { "say": "kal subah 9 baje askari 14 se saddar jana hai", "ride": "Askari 14 > Saddar, +1 09:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: Roman Urdu", "turns": [
+      { "say": "f6/2 se g-11/4 aaj sham 6 baje, 2 log", "ride": "F-6/2 > G-11/4, +0 18:00, 2 car" } ] },
+    { "kind": "Sub-sectors and societies: Roman Urdu", "turns": [
+      { "say": "bahria phase 8 se chaklala scheme 3 kal dopahar 2 baje", "ride": "Bahria Town Phase 8 > Chaklala Scheme 3, +1 14:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: Roman Urdu", "turns": [
+      { "say": "jinnah garden se pwd jana hai abhi", "ride": "Jinnah Garden > PWD Housing Society, +0 14:45, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: Roman Urdu", "turns": [
+      { "say": "parson raat 9 baje defence phase 5 se i 10/2 chorna hai", "ride": "DHA Phase 5 > I-10/2, +2 21:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: Roman Urdu", "turns": [
+      { "say": "kal subah 10 baje e-11/4 se holy family hospital, hum 3 log hain", "ride": "E-11/4 > Holy Family Hospital, +1 10:00, 3 car" } ] },
+    { "kind": "Sub-sectors and societies: Roman Urdu", "turns": [
+      { "say": "korang town se media town aaj raat 8 baje", "ride": "Korang Town > Media Town, +0 20:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: Roman Urdu", "turns": [
+      { "say": "gulraiz phase 3 se comsats jana hai", "ask": "baje|time|waqt|kab" },
+      { "say": "kal subah 8 baje", "ride": "Gulraiz Phase 3 > COMSATS University, +1 08:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: after a question or a booking", "turns": [
+      { "say": "askari se airport kal subah 5 baje", "ask": "Askari 14" },
+      { "say": "askari 10", "ride": "Askari 10 > Islamabad International Airport, +1 05:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: after a question or a booking", "turns": [
+      { "say": "ride from dha to g11 tomorrow 9 am", "ask": "DHA Phase 2" },
+      { "say": "phase 2", "ride": "DHA Phase 2 > G-11 Markaz, +1 09:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: after a question or a booking", "turns": [
+      { "say": "ghauri town phase 4 se blue area kal subah 8 baje", "ask": "Phase 4B" },
+      { "say": "4b", "ride": "Ghauri Town Phase 4B > Blue Area, +1 08:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: after a question or a booking", "turns": [
+      { "say": "askari 15 se comsats kal subah 8 baje", "ask": "Askari 1[34]|askari|nahi|kaun" },
+      { "say": "askari 13", "ride": "Askari 13 > COMSATS University, +1 08:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: after a question or a booking", "turns": [
+      { "say": "how much is it from askari to g11?", "ask": "Askari 14" },
+      { "say": "Askari 14", "answer": "1,?155" } ] },
+    { "kind": "Sub-sectors and societies: after a question or a booking", "turns": [
+      { "say": "bahria town se cantt kal sham 5 baje", "ask": "Phase 1|cantt|kaun" },
+      { "say": "phase 7", "ask": "cantt|jana|kahan" },
+      { "say": "chaklala cantt", "ride": "Bahria Town Phase 7 > Chaklala Cantt, +1 17:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: after a question or a booking", "turns": [
+      { "say": "book F-8/2 to Safa Gold Mall tomorrow 5 pm", "ride": "F-8/2 > Safa Gold Mall, +1 17:00, 1 car" },
+      { "say": "pick me up from F-8/4 instead", "ride": "F-8/4 > Safa Gold Mall, +1 17:00, 1 car", "cancelled": "F-8/2 > Safa Gold Mall, +1 17:00, 1 car" } ] },
+    { "kind": "Sub-sectors and societies: after a question or a booking", "turns": [
+      { "say": "kal subah 9 baje I-8/3 se comsats", "ride": "I-8/3 > COMSATS University, +1 09:00, 1 car" },
+      { "say": "aur askari 11 se nust shaam 5 baje", "ride": "Askari 11 > NUST, +1 17:00, 1 car" },
+      { "say": "I-8 wali ride cancel kar do", "cancelled": "I-8/3 > COMSATS University, +1 09:00, 1 car" } ] }
   ]
 }
