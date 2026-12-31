@@ -20,12 +20,12 @@ function Get-Health {
 # 1. Database
 & "$PSScriptRoot\db.ps1" start
 
-# 2. AI. Everything else works without it.
-$hasAi = $settings.AI_PROVIDER -ne 'off'
-if ($hasAi) {
-  try { & "$PSScriptRoot\ai.ps1" start } catch { $hasAi = $false; Warn "AI: $_" }
+# 2. AI. Everything else works without it. A problem is shown at the end, below the big code.
+$noAi = ''
+if ($settings.AI_PROVIDER -eq 'off') {
+  $noAi = 'It is switched off in backend\.env.'
 } else {
-  Say 'AI: switched off in backend\.env.'
+  try { & "$PSScriptRoot\ai.ps1" start } catch { $noAi = "$_" }
 }
 
 # 3. Backend
@@ -56,9 +56,10 @@ if (Get-Started 'backend') {
 $health = Get-Health
 if (-not $health) { throw "The backend does not answer. Run stop.cmd, then start.cmd again. Details: $Logs\backend.log" }
 
-# 4. The internet address, only when asked for
+# 4. The internet address, only when asked for. A problem is shown below the big code too.
+$noInternet = ''
 if ($Mode -eq 'internet') {
-  try { & "$PSScriptRoot\tunnel.ps1" start } catch { Warn "Internet: $_" }
+  try { & "$PSScriptRoot\tunnel.ps1" start } catch { $noInternet = "$_" }
 }
 
 # 5. The addresses for the phone
@@ -78,10 +79,16 @@ if ($best) {
   & $node "$PSScriptRoot\qr.mjs" "$best/connect"
 }
 Say ''
+if ($noInternet) {
+  Warn 'Internet: NO ADDRESS. The code above only works in the same Wi-Fi.'
+  Warn $noInternet
+  Say ''
+}
 
 # 6. The backend loads the AI model in the background. The app can be used in the meantime.
-if (-not $hasAi) {
-  Warn 'Booking by chat is off. Booking with the form works.'
+if ($noAi) {
+  Warn 'AI: booking by chat is off. Booking with the form works.'
+  Warn $noAi
 } else {
   if (-not $health.chat) {
     Say 'AI: loading the model. After switching on the PC this takes about 2 minutes...'
