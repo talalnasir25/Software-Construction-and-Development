@@ -61,7 +61,7 @@ class RouteLines extends StatelessWidget {
   }
 }
 
-/// A name on the left and its value on the right.
+/// A name on the left and its value on the right, or below it if the text is large.
 class InfoRow extends StatelessWidget {
   const InfoRow(this.label, this.value, {super.key, this.strong = false});
 
@@ -72,19 +72,15 @@ class InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        child: BothEnds(
           Text(label, style: TextStyle(color: context.colors.onSurfaceVariant)),
-          const SizedBox(width: Gap.m),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: strong
-                  ? Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)
-                  : const TextStyle(fontWeight: FontWeight.w600),
-            ),
+          Text(
+            value,
+            style: strong
+                ? Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)
+                : const TextStyle(fontWeight: FontWeight.w600),
           ),
-        ]),
+        ),
       );
 }
 
@@ -114,14 +110,11 @@ class RideCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(Gap.m),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(
-                child: Text(formatDateTime(ride.pickupAt),
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-              ),
-              const SizedBox(width: Gap.s),
+            BothEnds(
+              Text(formatDateTime(ride.pickupAt),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
               RideStatusPill(ride.status),
-            ]),
+            ),
             const SizedBox(height: Gap.m),
             RouteLines(pickup: ride.pickup, dropoff: ride.dropoff),
             const SizedBox(height: Gap.m),
@@ -142,8 +135,10 @@ class RideCard extends StatelessWidget {
               Row(children: [
                 Icon(Icons.star_outline_rounded, size: 18, color: context.palette.highlightText),
                 const SizedBox(width: Gap.s),
-                Text('Tap to rate this ride',
-                    style: TextStyle(color: context.palette.highlightText, fontWeight: FontWeight.w600)),
+                Expanded(
+                  child: Text('Tap to rate this ride',
+                      style: TextStyle(color: context.palette.highlightText, fontWeight: FontWeight.w600)),
+                ),
               ]),
             ],
             if (action != null) ...[const SizedBox(height: Gap.m), action!],

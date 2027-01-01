@@ -39,6 +39,26 @@ class PageList extends StatelessWidget {
       );
 }
 
+/// Two things at both ends of a line, or below each other if the text is too large for that.
+class BothEnds extends StatelessWidget {
+  const BothEnds(this.start, this.end, {super.key});
+
+  final Widget start;
+  final Widget? end;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: Gap.m,
+          runSpacing: Gap.xs,
+          children: [start, ?end],
+        ),
+      );
+}
+
 class SectionTitle extends StatelessWidget {
   const SectionTitle(this.text, {super.key});
 

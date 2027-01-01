@@ -496,7 +496,7 @@ These wait for your documents: business model details, your own user flows and U
 | Every message goes to the AI | Answers to a question with buttons don't (7.3) | It is faster, and the AI has nothing to add there |
 | The agent books by itself | It first shows offered rides nearby, or asks if it should post the ride | The owner asked for this on 31 December 2026 |
 | No ratings, notifications, "Forgot password" or cancelling by drivers | Built | The same |
-| 40 test chats | 181 | Every mistake that I found became a new test, and the new places got their own chats |
+| 40 test chats | 191 | Every mistake that I found became a new test, and the new places and the rides nearby got their own chats |
 | About 60 places, only a few of them in Rawalpindi | 395 | The owner asked for all sub-sectors, such as I-8/1 to I-8/4, and for the housing societies of Rawalpindi |
 | The AI asks which place is meant | The backend asks, with one button for each place (`places-said.ts`) | "Askari" or "Bahria Town" can be many places, and the AI may not choose one by itself |
 | `providers/gemini.ts` | Not built | There was no Gemini key |

@@ -7,7 +7,7 @@ import { canMean, clockIn, namesTime, otherWords } from './time-check.ts';
 import { isYes } from './words.ts';
 
 const numbers = [/^(?:first|1st|pa?e?hl[aeiy]+)$/, /^(?:second|2nd|d[ou]+sr[aeiy]+)$/, /^(?:third|3rd|teesr[aeiy]+)$/];
-const smallWords = /^(?:the|one|ride|wal[aeiy]+|please|pls|plz|cancel|change|kar|do|karo|dein|ji)$/;
+const smallWords = /^(?:the|one|ride|wal[aeiy]+|please|pls|plz|cancel|change|kar|do|karo|dein|ji|i|ll|will|want|take|book|le|lo|lelo|lena|hai)$/;
 const beforeNumber = /^(?:phase|scheme|sector|number|no|yes|ha+n|its?|is|woh?|se)$/;
 
 /** Undefined if the answer fits none of the buttons, or several, or if it says more than that. */

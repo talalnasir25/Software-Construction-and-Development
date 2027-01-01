@@ -53,14 +53,10 @@ class OfferCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(Gap.m),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(
-              child: Text(formatDateTime(offer.pickupAt),
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-            ),
-            const SizedBox(width: Gap.s),
+          BothEnds(
+            Text(formatDateTime(offer.pickupAt), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
             Text(rs(offer.fare), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-          ]),
+          ),
           const SizedBox(height: Gap.m),
           RouteLines(pickup: offer.pickup, dropoff: offer.dropoff),
           if (pickupKm != null && dropoffKm != null) ...[

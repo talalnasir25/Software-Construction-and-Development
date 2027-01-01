@@ -32,6 +32,7 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> with AutoReload {
   final _text = TextEditingController();
   final _scroll = ScrollController();
+  final _newest = GlobalKey();
 
   Chat? _chat;
   ApiException? _loadError;
@@ -113,7 +114,7 @@ class _ChatScreenState extends State<ChatScreen> with AutoReload {
     } finally {
       late.cancel();
     }
-    _scrollDown();
+    _showAnswer();
   }
 
   void _giveUp() {
@@ -137,6 +138,14 @@ class _ChatScreenState extends State<ChatScreen> with AutoReload {
     _scroll.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
   }
 
+  /// A long answer, for example with several rides, is shown from its start.
+  void _showAnswer() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final answer = _newest.currentContext;
+        if (answer == null || _sending != null) return _scrollDown();
+        // 1 is the top, because the list is upside down. A short answer stays at the bottom.
+        Scrollable.ensureVisible(answer, alignment: 1, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      });
+
   // -------------------------------------------------------------- The screen
 
   @override
@@ -157,6 +166,7 @@ class _ChatScreenState extends State<ChatScreen> with AutoReload {
       for (final (index, message) in chat.messages.indexed)
         _MessageLine(
           message,
+          key: index == chat.messages.length - 1 ? _newest : null,
           // Old questions keep their text, but not their buttons.
           onChoice: index == chat.messages.length - 1 && _sending == null ? _submit : null,
         ),
@@ -235,7 +245,7 @@ class _Bubble extends StatelessWidget {
 
 /// A message, with the ride it booked and the quick answers below it.
 class _MessageLine extends StatelessWidget {
-  const _MessageLine(this.message, {this.onChoice});
+  const _MessageLine(this.message, {super.key, this.onChoice});
 
   final ChatMessage message;
   final void Function(String choice)? onChoice;

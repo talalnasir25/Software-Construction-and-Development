@@ -66,6 +66,7 @@ const groups = {
   unusual: 'Unusual sentences, written at the very end',
   nearbyRides: 'Rides that drivers offer nearby, not seen by the AI before',
   newPlaces: 'Sub-sectors and societies, written when the list of places grew',
+  moreNearbyRides: 'More rides nearby, written after that was fixed',
 };
 type Group = keyof typeof groups;
 const file = JSON.parse(readFileSync(join(import.meta.dirname, 'requests.json'), 'utf8')) as Record<Group, Request[]> & {

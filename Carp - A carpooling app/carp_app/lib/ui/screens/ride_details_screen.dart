@@ -54,11 +54,10 @@ class RideDetailsScreen extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(Gap.m),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
+            BothEnds(
               RideStatusPill(ride.status),
-              const Spacer(),
-              if (ride.bookedByAi) StatusPill('Booked by chat', color: context.palette.highlightText),
-            ]),
+              ride.bookedByAi ? StatusPill('Booked by chat', color: context.palette.highlightText) : null,
+            ),
             const SizedBox(height: Gap.s),
             Text(_explain(details, role), style: Theme.of(context).textTheme.bodyLarge),
           ]),

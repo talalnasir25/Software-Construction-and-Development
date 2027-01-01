@@ -62,20 +62,24 @@ class _MemberCard extends StatelessWidget {
           const SizedBox(width: Gap.m),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(user.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              BothEnds(
+                Text(user.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                StatusPill(isDriver ? 'Driver' : 'Rider', color: isDriver ? context.palette.highlightText : context.colors.primary),
+              ),
               Text(user.email, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
               Text(user.phone, style: muted),
               if (vehicle != null) Text('${vehicle.color} ${vehicle.model} · ${vehicle.plate}', style: muted),
+              const SizedBox(height: Gap.xs),
+              Text(
+                [
+                  '${member.rideCount} ride${member.rideCount == 1 ? '' : 's'}',
+                  ?user.rating,
+                  if (isDriver) user.isOnline ? 'Online' : 'Offline',
+                ].join(' · '),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
             ]),
           ),
-          const SizedBox(width: Gap.s),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            StatusPill(isDriver ? 'Driver' : 'Rider', color: isDriver ? context.palette.highlightText : context.colors.primary),
-            const SizedBox(height: Gap.s),
-            Text('${member.rideCount} ride${member.rideCount == 1 ? '' : 's'}', style: const TextStyle(fontWeight: FontWeight.w600)),
-            if (user.rating != null) Text('${user.rating}', style: muted),
-            if (isDriver) Text(user.isOnline ? 'Online' : 'Offline', style: muted),
-          ]),
         ]),
       ),
     );

@@ -55,6 +55,9 @@ export interface Answer {
   body: any;
 }
 
+/** The full address of a path, for tests that need more than call() gives. */
+export const addressOf = (path: string): string => base + path;
+
 /** Sends a request like the app does. */
 export async function call(method: string, path: string, body?: unknown, token?: string): Promise<Answer> {
   const response = await fetch(base + path, {

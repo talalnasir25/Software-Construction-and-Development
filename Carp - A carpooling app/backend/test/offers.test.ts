@@ -118,7 +118,7 @@ test('wrong offers and strangers are refused', async () => {
 
 const pwd = { pickup: 'pwd', dropoff: 'comsats' };
 /** The AI asks for the time. The backend then lets it fill in the search form. */
-const asksTime = (changes: object = {}) => fake(says('What time should the driver pick you up?'), uses('search_form', { rider_wants: 'find a ride', ...pwd, passengers: 1, ...changes }));
+const asksTime = (changes: object = {}) => fake(says('What time should the driver pick you up?'), uses('search_form', { rider_wants: 'book this ride', ...pwd, passengers: 1, ...changes }));
 
 test('chat: "PWD to COMSATS" without a time shows rides nearby, and the rider takes one', async () => {
   await offered('Soan Garden', 'COMSATS University', at('08:00'));

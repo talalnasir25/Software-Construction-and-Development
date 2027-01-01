@@ -85,6 +85,8 @@ test('which ride', () => {
     ['saturday', 2],
     ['the first one', 0],
     ['pehli wali', 0],
+    ['pehli wali le lo', 0],
+    ["I'll take the second one", 1],
     ['dusri wali cancel kar do', 1],
     ['the third one', 2],
     // several rides, none of them, or more than that

@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:carp_app/data/map_client.dart';
 import 'package:carp_app/data/push.dart';
 import 'package:carp_app/theme/app_theme.dart';
 import 'package:carp_app/ui/widgets/common.dart';
@@ -11,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'helpers.dart';
 
@@ -20,6 +23,8 @@ class FakeGps extends GeolocatorPlatform {
   LocationPermission answer = LocationPermission.whileInUse;
   int questions = 0;
   int openedSettings = 0;
+  bool googleRefuses = false; // its setting "Location Accuracy" is off
+  final usedGoogle = <bool>[];
   StreamController<Position>? positions;
 
   bool get isRunning => positions?.hasListener ?? false;
@@ -39,24 +44,17 @@ class FakeGps extends GeolocatorPlatform {
   @override
   Future<bool> openLocationSettings() async => ++openedSettings > 0;
   @override
-  Stream<Position> getPositionStream({LocationSettings? locationSettings}) => (positions = StreamController()).stream;
+  Stream<Position> getPositionStream({LocationSettings? locationSettings}) {
+    usedGoogle.add(!(locationSettings! as AndroidSettings).forceLocationManager);
+    final stream = positions = StreamController();
+    if (!isOn || (googleRefuses && usedGoogle.last)) stream.addError(const LocationServiceDisabledException());
+    return stream.stream;
+  }
 
   void moveTo(double latitude, double longitude) => positions!.add(Position(
         latitude: latitude, longitude: longitude, timestamp: DateTime.now(), accuracy: 5, altitude: 0, altitudeAccuracy: 0,
         heading: 0, headingAccuracy: 0, speed: 0, speedAccuracy: 0,
       ));
-}
-
-/// Tiles from the folder CARP_TILES (for the pictures), or none.
-class TestTiles extends TileProvider {
-  @override
-  ImageProvider getImage(TileCoordinates tile, TileLayer options) {
-    final file = File('${Platform.environment['CARP_TILES']}/${tile.z}-${tile.x}-${tile.y}.png');
-    asked.add('${tile.z}/${tile.x}/${tile.y}');
-    return file.existsSync() ? FileImage(file) : MemoryImage(TileProvider.transparentImage);
-  }
-
-  static final asked = <String>{};
 }
 
 final soon = DateTime.now().add(const Duration(minutes: 20)).toUtc().toIso8601String();
@@ -140,6 +138,29 @@ void main() {
     expect(find.byIcon(Icons.trip_origin), findsWidgets);
   });
 
+  testWidgets('a map picture that gets lost or stuck is asked for again', (tester) async {
+    final asked = <String, int>{};
+    RideMapView.testTiles = () => NetworkTileProvider(
+          cachingProvider: const DisabledMapCachingProvider(),
+          httpClient: MapClient(MockClient((request) async {
+            final times = asked.update(request.url.path, (times) => times + 1, ifAbsent: () => 1);
+            if (times == 1) throw http.ClientException('No connection');
+            if (times == 2) await Completer<void>().future; // never ends
+            return http.Response.bytes(TileProvider.transparentImage, 200);
+          })),
+        );
+    await openRide(tester, Backend({'GET /rides/9': details('started', rideMap(isLive: true, driver: (33.60, 73.15)))}), 'rider');
+    expect(asked.values.toSet(), {1});
+    expect({for (final path in asked.keys) path.split('/')[1]}.length, 1, reason: 'only one zoom level is loaded');
+    await tester.pump(const Duration(seconds: 5));
+    expect(asked.values.toSet(), {2});
+    await tester.pump(const Duration(seconds: 10)); // now it counts as lost
+    await tester.pump(const Duration(seconds: 5));
+    expect(asked.values.toSet(), {3});
+    await tester.pump(const Duration(seconds: 30));
+    expect(asked.values.toSet(), {3});
+  });
+
   testWidgets('dark mode', (tester) async {
     final app = await startApp(tester, Backend({'GET /rides/9': details('started', rideMap(isLive: true, driver: (33.60, 73.15)))}), role: 'rider');
     await tester.tap(find.byType(ThemeToggleButton));
@@ -194,6 +215,31 @@ void main() {
       await app.logout();
       await tester.pumpAndSettle();
       expect(gps.isRunning, isFalse, reason: 'nothing is shared after the logout');
+    });
+
+    testWidgets("if Google's location service refuses, Android's own takes over", (tester) async {
+      gps.googleRefuses = true;
+      await openRide(tester, backend, 'driver');
+      await tester.tap(find.text('Share my location'));
+      await tester.pumpAndSettle();
+      expect(gps.usedGoogle, [true, false]);
+      expect(gps.isRunning, isTrue);
+      gps.moveTo(33.57, 73.14);
+      await tester.pumpAndSettle();
+      expect(backend.bodiesOf('PUT /driver/position').length, 1);
+
+      // Now the driver switches the location off, and later on again.
+      gps.isOn = false;
+      gps.positions!.addError(const LocationServiceDisabledException());
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(find.text('Switch it on'), findsOneWidget);
+      expect(gps.isRunning, isFalse);
+      gps.isOn = true;
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(gps.usedGoogle, [true, false, true, false]);
+      expect(gps.isRunning, isTrue);
     });
 
     testWidgets('a "no" is respected, and the settings are one tap away', (tester) async {

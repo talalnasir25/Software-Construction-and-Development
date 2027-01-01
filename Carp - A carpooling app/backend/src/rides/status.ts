@@ -15,6 +15,7 @@ import { AppError } from '../errors.ts';
 import { percentOf } from '../fares/fares.ts';
 import { notify } from '../notify/notify.ts';
 import type { User } from '../users/users.ts';
+import { forgetPosition } from './live-map.ts';
 import { findRide, gaveBack, type Ride, type RideStatus } from './rides.ts';
 
 const notFound = () => new AppError(404, 'RIDE_NOT_FOUND', 'This ride does not exist.');
@@ -117,6 +118,7 @@ export async function completeRide(driver: User, rideId: number): Promise<Ride> 
       fare,
       percentOf(rules.commissionPercent, fare),
     ], db);
+    await forgetPosition(db, driver.id);
   });
   notify.completed(completed);
   return completed;
@@ -162,6 +164,7 @@ export async function cancelRideIn(db: Db, riderId: number, rideId: number, { on
     [rideId, cancelFeeOf(ride)],
     db,
   );
+  if (ride.driver) await forgetPosition(db, ride.driver.id);
   await saveEvent(db, rideId, ride.status, 'cancelled', riderId);
   return (await findRide(rideId, db))!;
 }
@@ -191,6 +194,7 @@ export async function cancelAsDriver(driver: User, rideId: number): Promise<Ride
       [driver.id, ride.pickupAt, rules.drivers.minMinutesBetweenRides],
       db,
     );
+    await forgetPosition(db, driver.id);
     await saveEvent(db, rideId, 'accepted', isEarly ? 'requested' : 'cancelled', driver.id);
     return (await findRide(rideId, db))!;
   });

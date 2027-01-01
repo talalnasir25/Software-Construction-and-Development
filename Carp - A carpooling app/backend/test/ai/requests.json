@@ -15,7 +15,10 @@
       "lastRequests": "18 of 20, 0 wrong bookings",
       "twoRides": "8 of 16, 7 wrong bookings",
       "moreTwoRides": "18 of 20, 0 wrong bookings",
-      "unusual": "19 of 29, 0 wrong bookings"
+      "unusual": "19 of 29, 0 wrong bookings",
+      "nearbyRides": "4 of 8, 0 wrong bookings",
+      "newPlaces": "23 of 24, 0 wrong bookings",
+      "moreNearbyRides": "9 of 10, 0 wrong bookings"
     }
   },
   "requests": [
@@ -598,7 +601,41 @@
       { "say": "pick me up from F-8/4 instead", "ride": "F-8/4 > Safa Gold Mall, +1 17:00, 1 car", "cancelled": "F-8/2 > Safa Gold Mall, +1 17:00, 1 car" } ] },
     { "kind": "Sub-sectors and societies: after a question or a booking", "turns": [
       { "say": "kal subah 9 baje I-8/3 se comsats", "ride": "I-8/3 > COMSATS University, +1 09:00, 1 car" },
-      { "say": "aur askari 11 se nust shaam 5 baje", "ride": "Askari 11 > NUST, +1 17:00, 1 car" },
+      { "say": "aur askari 11 se nust shaam 5 baje", "ask": "kis din" },
+      { "say": "kal", "ride": "Askari 11 > NUST, +1 17:00, 1 car" },
       { "say": "I-8 wali ride cancel kar do", "cancelled": "I-8/3 > COMSATS University, +1 09:00, 1 car" } ] }
+  ],
+  "moreNearbyRides": [
+    { "kind": "Rides nearby", "offers": ["Soan Garden > COMSATS University, +1 08:00"], "turns": [
+      { "say": "any ride from pwd to comsats?", "offers": 1 },
+      { "say": "take it", "ride": "Soan Garden > COMSATS University, +1 08:00, 1 car" } ] },
+    { "kind": "Rides nearby", "offers": ["G-11 Markaz > NUST, +1 09:00"], "turns": [
+      { "say": "yaar g11 se nust jana tha", "offers": 1 },
+      { "say": "pehli wali le lo", "ride": "G-11 Markaz > NUST, +1 09:00, 1 car" } ] },
+    { "kind": "Rides nearby", "offers": ["Blue Area > Saddar, +1 17:00", "Blue Area > Saddar, +1 19:00"], "turns": [
+      { "say": "blue area to saddar", "offers": 2 },
+      { "say": "the 7 pm one please", "ride": "Blue Area > Saddar, +1 19:00, 1 car" } ] },
+    { "kind": "Rides nearby", "offers": ["Soan Garden > COMSATS University, +1 08:00"], "turns": [
+      { "say": "we are 3 friends going from PWD to COMSATS", "offers": 1 },
+      { "say": "bilal's ride", "ride": "Soan Garden > COMSATS University, +1 08:00, 3 car" } ] },
+    { "kind": "Rides nearby", "offers": ["Soan Garden > COMSATS University, +1 08:00"], "turns": [
+      { "say": "pwd se university jana hai comsats wali", "offers": 1 },
+      { "say": "nahi meri apni post karo kal subah 10 baje", "ride": "PWD Housing Society > COMSATS University, +1 10:00, 1 car" } ] },
+    { "kind": "No ride nearby", "offers": [], "turns": [
+      { "say": "i need to reach faisal mosque from f-8", "offers": 0, "ask": "post" },
+      { "say": "yes at 6 pm today", "ride": "F-8 Markaz > Faisal Mosque, +0 18:00, 1 car" } ] },
+    { "kind": "No ride nearby", "offers": ["Soan Garden > COMSATS University, +1 08:00"], "turns": [
+      { "say": "comsats se pwd jana hai", "offers": 0, "ask": "post" },
+      { "say": "nahi", "answer": "nothing|nahi|theek|ok" } ] },
+    { "kind": "No ride nearby", "offers": [], "turns": [
+      { "say": "is there anyone going from i-8 to the airport", "offers": 0, "ask": "post" },
+      { "say": "ok post it", "ask": "time" },
+      { "say": "friday 6 am", "ride": "I-8 Markaz > Islamabad International Airport, +2 06:00, 1 car" } ] },
+    { "kind": "No ride nearby", "offers": [], "turns": [
+      { "say": "f-10 se centaurus kal shaam 6 baje", "offers": 0, "ask": "post" },
+      { "say": "ji kar dein", "ride": "F-10 Markaz > Centaurus Mall, +1 18:00, 1 car" } ] },
+    { "kind": "Rides nearby", "offers": ["PWD Housing Society > COMSATS University, +1 08:00"], "turns": [
+      { "say": "how much from pwd to comsats?", "answer": "720" },
+      { "say": "tomorrow 8 am", "offers": 1 } ] }
   ]
 }

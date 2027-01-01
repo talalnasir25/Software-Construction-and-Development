@@ -12,7 +12,8 @@
     "check": "tsc",
     "test": "node --test \"test/**/*.test.ts\"",
     "demo:drive": "node src/demo/drive.ts",
-    "test:ai": "node test/ai/run.ts"
+    "test:ai": "node test/ai/run.ts",
+    "test:load": "node test/load/run.ts"
   },
   "dependencies": {
     "express": "5.3.0",

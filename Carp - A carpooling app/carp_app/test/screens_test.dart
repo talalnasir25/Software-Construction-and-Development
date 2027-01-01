@@ -2,6 +2,7 @@
 
 import 'package:carp_app/data/push.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -52,6 +53,33 @@ void main() {
     expect(backend.bodiesOf('POST /ai/messages').last['text'], take);
     expect(find.text('Your ride is booked.'), findsOneWidget);
     expect(find.text('Accepted'), findsOneWidget);
+  });
+
+  testWidgets('chat: a long answer is shown from its start, a short one at the bottom', (tester) async {
+    var id = 0;
+    final backend = Backend({
+      'POST /ai/messages': (Json body) => {
+            'messages': [
+              message(++id, 'rider', body['text'] as String),
+              if (body['text'] == 'thanks')
+                message(++id, 'assistant', "You're welcome!")
+              else
+                message(++id, 'assistant', '4 nearby rides go close to it.',
+                    choices: ['1', '2', '3', '4', 'Post my own ride'], offers: [for (var i = 0; i < 4; i++) offer()]),
+            ],
+          },
+    });
+    await startApp(tester, backend, role: 'rider');
+    await tester.tap(find.text('I want to go from PWD to COMSATS'));
+    await tester.pumpAndSettle();
+    final list = tester.getRect(find.byType(ListView));
+    expect(tester.getTopLeft(find.text('4 nearby rides go close to it.')).dy, inInclusiveRange(list.top, list.top + 40));
+    await takePicture(tester, 'chat-long-answer');
+
+    await tester.enterText(find.byType(TextField), 'thanks');
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(find.text("You're welcome!")).dy, inInclusiveRange(list.bottom - 60, list.bottom));
   });
 
   testWidgets('chat: an offer that is gone has no button and no phone number', (tester) async {
@@ -206,6 +234,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(backend.bodiesOf('POST /rides/9/cancel'), hasLength(1));
     expect(find.text('Ride details'), findsNothing);
+  });
+
+  testWidgets('a login never goes to another server', (tester) async {
+    final backend = Backend({'GET /health': {'app': 'carp', 'places': 395}, 'POST /auth/logout': {'ok': true}});
+    final app = await startApp(tester, backend, role: 'rider');
+    Future<void> connectTo(String address) async {
+      await tester.enterText(find.byType(TextField), address);
+      await tester.tap(find.text('Test and save'));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server address'));
+    await tester.pumpAndSettle();
+    await connectTo('http://test:3000');
+    expect(app.user, isNotNull, reason: 'the same address keeps the login');
+
+    await connectTo('http://stranger:3000');
+    expect(find.textContaining('please log in again'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('New here? Create an account'), findsOneWidget);
+    expect({for (final (host, login) in backend.logins) if (login != null) host}, {'test'});
+    expect(backend.logins.where((login) => login.$1 == 'stranger'), isNotEmpty);
+    expect(backend.bodiesOf('POST /auth/logout'), hasLength(1), reason: 'the old login ends on the old server');
+    expect(await const FlutterSecureStorage().readAll(), isEmpty);
   });
 
   testWidgets('a tap on "New request" opens the requests', (tester) async {

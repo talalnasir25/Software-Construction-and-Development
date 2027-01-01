@@ -89,8 +89,13 @@ class AppState extends ChangeNotifier {
   /// Tries an address and saves it if Carp answers there. Returns the number of
   /// places in the database.
   Future<int> connect(String address) async {
-    final answer = await ApiClient(baseUrl: address).get('/health');
+    final answer = await api.at(address).get('/health');
     if (answer['app'] != 'carp') throw const ApiException('Something else is running at this address, not Carp.');
+    if (address != api.baseUrl && user != null) {
+      // A login belongs to the server that gave it. No other server may get to see it.
+      (api.at(api.baseUrl)..token = api.token).post('/auth/logout').ignore();
+      await _forgetUser(closePages: false);
+    }
     api.baseUrl = address;
     await ServerSettings.save(address);
     unawaited(_refresh());
@@ -202,10 +207,10 @@ class AppState extends ChangeNotifier {
     unawaited(_startPushes());
   }
 
-  Future<void> _forgetUser() async {
+  Future<void> _forgetUser({bool closePages = true}) async {
     api.token = null;
     user = null;
-    _closePages();
+    if (closePages) _closePages();
     notifyListeners();
     await _session.clear();
   }

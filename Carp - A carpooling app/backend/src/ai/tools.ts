@@ -41,6 +41,7 @@ export interface ToolContext {
   wantsToPost: boolean; // the rider wants an own ride, even if there are offers
   lastRideId: number | null; // the ride that was last booked in this chat
   isListShown: boolean; // the answer before this message was the list of rides
+  isPriceAnswer: boolean; // the rider has just said which place was meant in a question for the price
   language: Language;
   now: Date;
 }
@@ -468,7 +469,7 @@ const estimateFare: Tool = {
     return {
       succeeded: true,
       result: { pickup: from.name, dropoff: to.name, km, car: `Rs ${car}`, bike: `Rs ${bike}` },
-      reply: asksForPrice(newestWords(context)) ? say(context, phrase) : undefined,
+      reply: context.isPriceAnswer || asksForPrice(newestWords(context)) ? say(context, phrase) : undefined,
     };
   },
 };
@@ -507,7 +508,6 @@ const tools: Tool[] = [...toolsForAi, findRides];
 export const toolSpecs: ToolSpec[] = toolsForAi.map((tool) => tool.spec);
 
 const bookThisRide = 'book this ride';
-const findThisRide = 'find a ride';
 const changeThisRide = 'change the booked ride';
 const riderWants = (...options: string[]) => ({ rider_wants: { type: 'string', enum: options } });
 
@@ -525,7 +525,7 @@ export const forms = {
   search: {
     name: 'search_form',
     description: 'What the rider wants now, and between which places',
-    parameters: object({ ...riderWants(findThisRide, 'only know the price', 'change a booked ride', 'no ride', 'something else'), pickup: rideFields.pickup, dropoff: rideFields.dropoff, passengers: rideFields.passengers }),
+    parameters: object({ ...riderWants(bookThisRide, 'only know the price', changeThisRide, 'no ride', 'something else'), pickup: rideFields.pickup, dropoff: rideFields.dropoff, passengers: rideFields.passengers }),
   },
   change: {
     name: 'change_form',
@@ -539,7 +539,8 @@ export function callsFrom(filled: ToolCall[]): ToolCall[] {
   return filled.flatMap((call) => {
     if (call.name === forms.price.name) return [call];
     const wants = (call.input as { rider_wants?: unknown } | null)?.rider_wants;
-    const tool = wants === bookThisRide ? createBooking : wants === changeThisRide ? changeBooking : wants === findThisRide ? findRides : null;
+    if (call.name === forms.search.name) return wants === bookThisRide ? [{ name: findRides.spec.name, input: call.input }] : []; // it has no time, so nothing can be booked yet
+    const tool = wants === bookThisRide ? createBooking : wants === changeThisRide ? changeBooking : null;
     return tool ? [{ name: tool.spec.name, input: call.input }] : [];
   });
 }

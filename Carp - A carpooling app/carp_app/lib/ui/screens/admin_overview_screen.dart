@@ -40,21 +40,25 @@ class AdminOverviewScreen extends StatelessWidget {
       );
 }
 
-/// Tiles side by side, all with the height of the tallest one.
+/// Tiles side by side, all with the height of the tallest one. With very large text they are below each other.
 class _TileRow extends StatelessWidget {
   const _TileRow(this.tiles);
 
   final List<Widget> tiles;
 
   @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (final (index, tile) in tiles.indexed) ...[
-            if (index > 0) const SizedBox(width: Gap.m),
-            Expanded(child: tile),
-          ],
-        ]),
-      );
+  Widget build(BuildContext context) {
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.5) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Gap.m, children: tiles);
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Gap.m,
+        children: [for (final tile in tiles) Expanded(child: tile)],
+      ),
+    );
+  }
 }
 
 /// One headline number.

@@ -25,6 +25,7 @@ class _ServerScreenState extends State<ServerScreen> {
   final _address = TextEditingController();
   String? _error;
   int? _places; // set after a successful connection
+  bool _isLoggedOut = false; // a login only counts for one address
 
   @override
   void didChangeDependencies() {
@@ -47,12 +48,14 @@ class _ServerScreenState extends State<ServerScreen> {
       _error = address == null ? "This doesn't look like an address. Example: 192.168.1.10:3000" : null;
     });
     if (address == null) return;
+    final wasLoggedIn = app.user != null;
     try {
       final places = await app.connect(address);
       if (mounted) {
         setState(() {
           _address.text = address;
           _places = places;
+          _isLoggedOut = wasLoggedIn && app.user == null;
         });
       }
     } on ApiException catch (e) {
@@ -118,7 +121,8 @@ class _ServerScreenState extends State<ServerScreen> {
                   child: ListTile(
                     leading: Icon(Icons.check_circle, color: context.palette.success),
                     title: const Text('Connected'),
-                    subtitle: Text('Carp knows $_places places in Islamabad and Rawalpindi.'),
+                    subtitle: Text('Carp knows $_places places in Islamabad and Rawalpindi.'
+                        '${_isLoggedOut ? ' This is another address, so please log in again.' : ''}'),
                   ),
                 ),
                 const SizedBox(height: Gap.m),

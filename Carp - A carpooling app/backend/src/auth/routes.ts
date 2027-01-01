@@ -25,6 +25,14 @@ const tenWrongTries = () =>
     keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '')} ${String(req.body?.email ?? '').trim().toLowerCase()}`,
     handler: tooMany('Too many wrong tries. Please wait 15 minutes.'),
   });
+// Somebody could also try a few common passwords on very many accounts.
+const wrongTriesPerNetwork = rateLimit({
+  windowMs: 15 * minutes,
+  limit: 100,
+  skipSuccessfulRequests: true,
+  legacyHeaders: false,
+  handler: tooMany('Too many wrong tries from this network. Please wait 15 minutes.'),
+});
 const loginLimit = tenWrongTries();
 const resetLimit = tenWrongTries();
 
@@ -60,7 +68,7 @@ authRoutes.post('/auth/signup', signupLimit, async (req, res) => {
   res.status(201).json({ token: await createSession(id), user: await findUser(id) });
 });
 
-authRoutes.post('/auth/login', loginLimit, async (req, res) => {
+authRoutes.post('/auth/login', wrongTriesPerNetwork, loginLimit, async (req, res) => {
   const { email, password } = loginInput.parse(req.body);
   const login = await findLogin(email);
   const correct = await isCorrectPassword(password, login?.passwordHash ?? nobody);
@@ -80,7 +88,7 @@ authRoutes.post('/auth/forgot', forgotLimit, async (req, res) => {
 });
 
 /** A new password with the code from the email. It also logs in, and logs out every other phone. */
-authRoutes.post('/auth/reset', resetLimit, async (req, res) => {
+authRoutes.post('/auth/reset', wrongTriesPerNetwork, resetLimit, async (req, res) => {
   const id = await resetPassword(resetInput.parse(req.body));
   res.json({ token: await createSession(id), user: await findUser(id) });
 });

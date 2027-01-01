@@ -21,8 +21,9 @@ enum SharingState {
 }
 
 /// Sends the driver's position to the backend while a ride is live. The backend decides when
-/// that is, and stops it too. Android shows a notification during that time, and because of
-/// it the sharing goes on while another app is open, for example one for navigation.
+/// that is, and stops it too. It runs as a service with a notification, so it goes on while another
+/// app is open, for example one for navigation. Since Android 13, the notification itself only
+/// shows if the driver has allowed notifications.
 class LocationSharing {
   LocationSharing(this._api);
 
@@ -33,6 +34,10 @@ class LocationSharing {
   Future<void> _last = Future.value();
   bool _isSending = false;
   int _stops = 0;
+
+  /// Google's location service also works in buildings. But it refuses if its extra setting
+  /// "Location Accuracy" is off, even with GPS on. Then Android's own service takes over.
+  bool _googleRefused = false;
 
   /// Starts or stops the sharing, whatever fits now. Only with [ask] does it bother the driver with a question.
   Future<void> check({bool ask = false}) => _last = _last.then((_) => _check(ask));
@@ -60,6 +65,7 @@ class LocationSharing {
 
   Future<SharingState?> _problem(bool ask) async {
     if (!await Geolocator.isLocationServiceEnabled()) {
+      _googleRefused = false; // it was right
       if (ask) await Geolocator.openLocationSettings();
       return SharingState.gpsOff;
     }
@@ -78,6 +84,7 @@ class LocationSharing {
     _positions = Geolocator.getPositionStream(
       locationSettings: AndroidSettings(
         accuracy: LocationAccuracy.high,
+        forceLocationManager: _googleRefused,
         intervalDuration: const Duration(seconds: 5),
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationTitle: 'Carp shares your location',
@@ -91,6 +98,10 @@ class LocationSharing {
     ).listen(_send, onError: (Object error) {
       debugPrint('The location stopped: $error');
       stop(); // the next check finds out why
+      if (error is LocationServiceDisabledException && !_googleRefused) {
+        _googleRefused = true;
+        check();
+      }
     });
     state.value = SharingState.sharing;
   }

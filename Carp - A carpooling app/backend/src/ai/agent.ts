@@ -65,7 +65,9 @@ export async function answerRider(turn: Turn): Promise<Reply> {
 
   const answered = answeredCall(turn, answer);
   if (answered) {
+    context.isPriceAnswer = answered.name === 'estimate_fare';
     const { reply } = await use(answered, 'no AI');
+    context.isPriceAnswer = false;
     if (reply) return reply;
   }
   const say = (phrase: Record<Language, string>) => reply(phrase[context.language]);
@@ -199,6 +201,7 @@ async function contextOf({ rider, lines, requestKey, now }: Turn): Promise<{ con
     wantsToPost,
     lastRideId: lines[lastRide]?.rideId ?? null,
     isListShown: lines.at(-2)?.lastCall?.name === 'list_my_bookings',
+    isPriceAnswer: false,
     language: languageOf(words.join(' '), lines.filter((line) => line.sender === 'rider').map((line) => line.text).join(' ')),
     now,
   };
@@ -212,7 +215,7 @@ async function contextOf({ rider, lines, requestKey, now }: Turn): Promise<{ con
 function answeredCall({ lines, now }: Turn, answer: string): ToolCall | null {
   const { lastCall, choices = [] } = lines.at(-2) ?? {};
   if (!lastCall || !answer || !choices.includes(answer)) return null;
-  if (!['create_booking', 'change_booking', 'cancel_booking', 'find_rides'].includes(lastCall.name)) return null;
+  if (!['create_booking', 'change_booking', 'cancel_booking', 'find_rides', 'estimate_fare'].includes(lastCall.name)) return null;
   const when = saysMoreThanTime(answer) ? {} : clockIn(answer, now); // "8:00 PM", but not a ride at 8:00 PM
   return { name: lastCall.name, input: { ...(lastCall.input as object), ...when } };
 }

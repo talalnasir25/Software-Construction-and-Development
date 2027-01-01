@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { rules } from '../config.ts';
-import { query } from '../db.ts';
+import { query, type Db } from '../db.ts';
 import type { Ride } from './rides.ts';
 
 const { minutesBeforePickup, endHoursAfterPickup, forgetAfterMinutes } = rules.liveMap;
@@ -56,6 +56,11 @@ export async function mapOf(ride: Ride) {
     [ride.id],
   );
   return { ...row!, minutesBeforePickup };
+}
+
+/** When a ride ends. If the driver has another live ride, the phone sends the next position in a few seconds. */
+export async function forgetPosition(db: Db, driverId: number): Promise<void> {
+  await query('DELETE FROM driver_positions WHERE driver_id = $1', [driverId], db);
 }
 
 /** Runs every minute. */

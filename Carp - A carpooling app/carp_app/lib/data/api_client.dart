@@ -37,6 +37,9 @@ class ApiClient {
   /// Called after every request: did Carp's backend answer?
   void Function(bool isOnline)? onConnection;
 
+  /// Talks to another address, without the login.
+  ApiClient at(String address) => ApiClient(baseUrl: address, client: _client);
+
   Future<Map<String, dynamic>> get(String path, {Map<String, String>? query}) => _send('GET', path, query: query);
 
   Future<Map<String, dynamic>> post(String path, {Map<String, dynamic>? body, Duration? timeout}) =>

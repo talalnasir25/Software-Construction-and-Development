@@ -104,7 +104,7 @@ A tour that shows everything:
 
 Every ride page shows a map with the pickup and the drop-off. From 1 hour before the pickup until the ride ends, it also shows the driver, and it updates every 5 seconds. A tap opens it on the full screen. The map comes from OpenStreetMap: free, without an account or a card. The phone needs internet for it. Without internet, only the points show.
 
-The driver opens the ride and taps **Share my location** once. Later rides share it by themselves, also while another app is open, and Android shows a notification during that time. After the ride it stops. The PC only keeps the newest position and deletes it after 10 minutes.
+The driver opens the ride and taps **Share my location** once. Later rides share it by themselves, also while another app is open. After the ride it stops. If Carp may show notifications, Android shows one during that time. The PC only keeps the newest position. It deletes it when the ride ends, or after 10 minutes without a new one.
 
 **With two phones:** book a ride for within the next hour on one, accept it as a driver on the other, and tap **Share my location** there.
 
@@ -149,7 +149,7 @@ The demo accounts have no mailbox. For them, the app shows the code on the scree
 | The phone refuses the APK because the developer is not verified | Install it with a [USB cable](#with-a-usb-cable) |
 | "Chat booking isn't available right now" | Wait 2 minutes after the start. If it stays, close games and heavy programs, then run `stop.cmd` and `start.cmd`. The form always works |
 | The driver sees no requests | Is the switch at the top on? A driver only sees rides that fit the vehicle, and none within an hour of a ride that is already accepted. After a few days, load fresh demo data |
-| The map is empty, only the points show | The phone has no internet. The map pictures come from OpenStreetMap, not from the PC |
+| The map is empty, only the points show | The phone has no internet. The map pictures come from OpenStreetMap, not from the PC. When the internet is back, the map fills up by itself |
 | The rider does not see the driver on the map | The driver has to open the ride and tap **Share my location**. It works from 1 hour before the pickup. In a building, GPS can take a minute |
 | No notification arrives | Does `start.cmd` say "Notifications: ready"? Did you allow them on the phone, and log in there? If you closed Carp with **Force stop**, open it once. Xiaomi, Oppo and Vivo phones often need **Autostart** switched on for Carp |
 | The email with the code does not arrive | Look in the spam folder. `start.cmd` says if emails work. After you change your Google password, you need a new app password |
@@ -205,9 +205,10 @@ To look at the real data, for example at the newest rides:
 | Command | What it does |
 |---|---|
 | `scripts\build-apk.cmd` | Builds the app and saves it as `D:\SCD-Mobile-App\APK\Carp.apk`. Takes 1 to 5 minutes. Run `stop.cmd` first, because it needs a lot of memory |
-| `npm test` in `backend` | 183 tests of the backend. They use their own database. Carp must be running. Close games first, because they can make a test run out of time |
-| `flutter test` in `carp_app` | 16 tests of the newest screens and the map, with a pretend backend and a pretend GPS. Run `. D:\SCD-Mobile-App\tools\env.ps1` first |
-| `npm run test:ai` in `backend` | Sends 181 chats to the real AI and saves the result in `docs\ai-test`. Takes about 10 minutes |
+| `npm test` in `backend` | 197 tests of the backend, also for security and for crashes. They use their own database. Carp must be running. Close games first, because they can make a test run out of time |
+| `flutter test` in `carp_app` | 52 tests: the newest screens and the map, and every page on four screen sizes with normal and with very large text. Backend and GPS are only pretend. Run `. D:\SCD-Mobile-App\tools\env.ps1` first |
+| `npm run test:load` in `backend` | Up to 500 pretend phones use the backend at the same time. Takes about 2 minutes and saves the result in `docs\load-test.md` |
+| `npm run test:ai` in `backend` | Sends 191 chats to the real AI and saves the result in `docs\ai-test`. Takes about 10 minutes |
 
 **Keep a copy of `tools\signing` and `carp_app\android\key.properties`.** They sign the APK. Without them, a new version can't be installed over the old one.
 

@@ -11,6 +11,7 @@ import 'package:carp_app/ui/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -59,11 +60,13 @@ class Backend {
 
   final Map<String, Object> answers;
   final List<(String request, Json body)> asked = [];
+  final List<(String host, String? login)> logins = []; // which server got to see a login
 
   late final client = MockClient((request) async {
     final name = '${request.method} ${request.url.path}';
     final body = request.body.isEmpty ? <String, dynamic>{} : jsonDecode(request.body) as Json;
     asked.add((name, body));
+    logins.add((request.url.host, request.headers['Authorization']));
     final answer = answers[name] ?? _usual[name];
     final json = answer is Json Function(Json) ? answer(body) : answer;
     if (json == null) return http.Response(jsonEncode({'error': {'code': 'NOT_FOUND', 'message': 'No answer for $name'}}), 404);
@@ -88,18 +91,20 @@ class Backend {
   };
 }
 
-/// Starts the app. Without a [role], nobody is logged in.
-Future<AppState> startApp(WidgetTester tester, Backend backend, {String? role}) async {
+/// Starts the app. Without a [role], nobody is logged in. [textSize] 2 is the largest in Android's settings.
+Future<AppState> startApp(WidgetTester tester, Backend backend, {String? role, Size size = const Size(360, 720), double textSize = 1}) async {
   tester.view.devicePixelRatio = 2;
-  tester.view.physicalSize = const Size(360, 720) * 2;
+  tester.view.physicalSize = size * 2;
   addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = textSize;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   SharedPreferences.setMockInitialValues({});
   FlutterSecureStorage.setMockInitialValues({});
   tester.binding.defaultBinaryMessenger.setMockStreamHandler(
     const EventChannel('com.llfbandit.app_links/events'),
     MockStreamHandler.inline(onListen: (_, _) {}),
   );
-  final state = AppState(api: ApiClient(baseUrl: 'http://test', client: backend.client));
+  final state = AppState(api: ApiClient(baseUrl: 'http://test:3000', client: backend.client));
   if (role != null) {
     state.api.token = 'token';
     state.user = AppUser.fromJson(user(role));
@@ -108,6 +113,18 @@ Future<AppState> startApp(WidgetTester tester, Backend backend, {String? role}) 
   await tester.pumpAndSettle();
   addTearDown(() => tester.pumpWidget(const SizedBox())); // stops the timers of the pages
   return state;
+}
+
+/// Map pictures from the folder CARP_TILES (for the pictures of the app), or none.
+class TestTiles extends TileProvider {
+  @override
+  ImageProvider getImage(TileCoordinates tile, TileLayer options) {
+    final file = File('${Platform.environment['CARP_TILES']}/${tile.z}-${tile.x}-${tile.y}.png');
+    asked.add('${tile.z}/${tile.x}/${tile.y}');
+    return file.existsSync() ? FileImage(file) : MemoryImage(TileProvider.transparentImage);
+  }
+
+  static final asked = <String>{};
 }
 
 final _picture = GlobalKey();

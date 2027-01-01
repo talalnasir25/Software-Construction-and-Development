@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/location_sharing.dart';
+import '../../data/map_client.dart';
 import '../../domain/account.dart';
 import '../../domain/ride.dart';
 import '../../theme/app_theme.dart';
@@ -26,13 +29,15 @@ class RideMapView extends StatefulWidget {
   @visibleForTesting
   static TileProvider Function()? testTiles;
 
+  static final _client = MapClient();
+
   @override
   State<RideMapView> createState() => _RideMapViewState();
 }
 
 class _RideMapViewState extends State<RideMapView> {
   final _controller = MapController();
-  final _tiles = RideMapView.testTiles?.call() ?? NetworkTileProvider();
+  final _tiles = RideMapView.testTiles?.call() ?? NetworkTileProvider(httpClient: RideMapView._client);
 
   Ride get _ride => widget.details.ride;
   RideMap get _map => widget.details.map!;
@@ -73,46 +78,57 @@ class _RideMapViewState extends State<RideMapView> {
       userAgentPackageName: 'carp-ride-app',
       maxNativeZoom: 19,
       tileProvider: _tiles,
+      // By itself, a picture that did not arrive leaves a hole in the map for good.
+      errorTileCallback: (tile, error, _) {
+        final isRefused = error is NetworkImageLoadException && error.statusCode < 500;
+        if (!isRefused) Timer(const Duration(seconds: 5), tile.load);
+      },
     );
-    final map = FlutterMap(
-      mapController: _controller,
-      options: MapOptions(
-        initialCenter: _points.first, // for the first moment, before the size of the map is known
-        initialCameraFit: _fit,
-        minZoom: 5,
-        maxZoom: 19,
-        backgroundColor: context.colors.surfaceContainer,
-        interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
-      ),
-      children: [
-        if (isDark) darkModeTilesContainerBuilder(context, tiles) else tiles,
-        PolylineLayer(polylines: [
-          Polyline(
-            points: [_map.pickup, _map.dropoff],
-            color: context.colors.primary,
-            strokeWidth: 3,
-            pattern: const StrokePattern.dotted(spacingFactor: 2.5),
-          ),
-        ]),
-        MarkerLayer(markers: [
-          Marker(
-            point: _map.pickup,
-            child: _Pin(Icons.trip_origin, color: context.colors.primary, label: 'Pickup'),
-          ),
-          Marker(
-            point: _map.dropoff,
-            child: _Pin(Icons.location_on, color: context.palette.highlight, label: 'Drop-off'),
-          ),
-          if (_map.driver case final driver?)
-            Marker(
-              point: driver,
-              width: 44,
-              height: 44,
-              child: _Pin(vehicleIcon(_ride.vehicleType), color: context.palette.success, label: 'Driver', isFilled: true),
+    final map = LayoutBuilder(builder: (context, constraints) {
+      // flutter_map could find the start by itself, but then it first loads the pictures of a wrong zoom level.
+      final start = _fit.fit(MapCamera(
+        crs: const Epsg3857(), center: _points.first, zoom: 13, rotation: 0, nonRotatedSize: constraints.biggest,
+      ));
+      return FlutterMap(
+        mapController: _controller,
+        options: MapOptions(
+          initialCenter: start.center,
+          initialZoom: start.zoom,
+          minZoom: 5,
+          maxZoom: 19,
+          backgroundColor: context.colors.surfaceContainer,
+          interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+        ),
+        children: [
+          if (isDark) darkModeTilesContainerBuilder(context, tiles) else tiles,
+          PolylineLayer(polylines: [
+            Polyline(
+              points: [_map.pickup, _map.dropoff],
+              color: context.colors.primary,
+              strokeWidth: 3,
+              pattern: const StrokePattern.dotted(spacingFactor: 2.5),
             ),
-        ]),
-      ],
-    );
+          ]),
+          MarkerLayer(markers: [
+            Marker(
+              point: _map.pickup,
+              child: _Pin(Icons.trip_origin, color: context.colors.primary, label: 'Pickup'),
+            ),
+            Marker(
+              point: _map.dropoff,
+              child: _Pin(Icons.location_on, color: context.palette.highlight, label: 'Drop-off'),
+            ),
+            if (_map.driver case final driver?)
+              Marker(
+                point: driver,
+                width: 44,
+                height: 44,
+                child: _Pin(vehicleIcon(_ride.vehicleType), color: context.palette.success, label: 'Driver', isFilled: true),
+              ),
+          ]),
+        ],
+      );
+    });
     return Stack(children: [
       Positioned.fill(child: widget.canMove ? map : IgnorePointer(child: map)),
       const Align(alignment: Alignment.bottomRight, child: _Credit()),

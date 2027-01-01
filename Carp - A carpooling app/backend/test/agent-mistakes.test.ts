@@ -71,6 +71,15 @@ test('an AI that talks nonsense, or repeats the question, has to act', async () 
   assert.match((await chat.say('mera driver kaun hai?')).text, /abhi driver nahi mila$/);
 });
 
+test('after "Which Askari?" the rider gets the price, not a question for the time', async () => {
+  const chat = await newChat();
+  useProvider(fake(uses('estimate_fare', { pickup: 'askari', dropoff: 'g11' })));
+  assert.ok((await chat.say('how much is it from askari to g11?')).choices.length > 1);
+  useProvider(fake()); // the AI is not needed
+  assert.match((await chat.say('Askari 14')).text, /Rs 1,155/);
+  assert.equal((await chat.rides()).length, 0);
+});
+
 test('instead of a needless question the rider gets the right one', async () => {
   const cases: [string, string, object, RegExp][] = [
     ['G-11 to COMSATS tomorrow', 'Do you want a car or a bike?', {}, /^What time should the driver pick you up\?$/],

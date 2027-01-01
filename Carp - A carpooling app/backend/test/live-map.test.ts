@@ -75,6 +75,17 @@ test('after the driver cancels, the rider does not see that driver any more', as
   assert.equal(await isLive(driver), false);
 });
 
+test('the next rider does not see where the driver was during the ride before', async () => {
+  const { driver, ride } = await acceptedRide(soon());
+  await send(driver);
+  await step(ride, 'start', driver);
+  await step(ride, 'complete', driver);
+  const next = await bookAs(rider, { pickupAt: new Date(Date.now() + 45 * 60_000).toISOString() });
+  assert.equal((await step(next, 'accept', driver)).status, 200);
+  const map = await mapFor(next, rider);
+  assert.deepEqual([map.isLive, map.driver], [true, null]);
+});
+
 test('strangers see nothing, and only drivers send positions', async () => {
   const { driver, ride } = await acceptedRide(soon());
   await send(driver);
