@@ -49,7 +49,7 @@ No camera at hand? Type the address from the window into the app. It is under th
 - The PC stays at home, switched on and online.
 - The address changes at every start, so scan the new code each time.
 - While it is on, everyone who knows the address can open Carp. `stop.cmd` switches it off.
-- It uses a free service from Cloudflare that did not work in the night of 31 December 2026. [docs/BLOCKED.md](docs/BLOCKED.md) says what to do if that happens again.
+- It uses a free service from Cloudflare that works since 1 January 2027, but did not in the night before. [docs/BLOCKED.md](docs/BLOCKED.md) says what to do if that happens again.
 
 ### With a USB cable
 
@@ -206,9 +206,9 @@ To look at the real data, for example at the newest rides:
 |---|---|
 | `scripts\build-apk.cmd` | Builds the app and saves it as `D:\SCD-Mobile-App\APK\Carp.apk`. Takes 1 to 5 minutes. Run `stop.cmd` first, because it needs a lot of memory |
 | `npm test` in `backend` | 197 tests of the backend, also for security and for crashes. They use their own database. Carp must be running. Close games first, because they can make a test run out of time |
-| `flutter test` in `carp_app` | 52 tests: the newest screens and the map, and every page on four screen sizes with normal and with very large text. Backend and GPS are only pretend. Run `. D:\SCD-Mobile-App\tools\env.ps1` first |
+| `flutter test` in `carp_app` | 55 tests: the newest screens and the map, and every page on four screen sizes with normal and with very large text. Backend and GPS are only pretend. Run `. D:\SCD-Mobile-App\tools\env.ps1` first |
 | `npm run test:load` in `backend` | Up to 500 pretend phones use the backend at the same time. Takes about 2 minutes and saves the result in `docs\load-test.md` |
-| `npm run test:ai` in `backend` | Sends 191 chats to the real AI and saves the result in `docs\ai-test`. Takes about 10 minutes |
+| `npm run test:ai` in `backend` | Sends 203 chats to the real AI and saves the result in `docs\ai-test`. Takes about 10 minutes |
 
 **Keep a copy of `tools\signing` and `carp_app\android\key.properties`.** They sign the APK. Without them, a new version can't be installed over the old one.
 

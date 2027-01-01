@@ -1,9 +1,17 @@
 // The new screens on a small phone. Text that does not fit makes a test fail by itself.
 
+import 'dart:async';
+
+import 'package:carp_app/data/api_client.dart';
 import 'package:carp_app/data/push.dart';
+import 'package:carp_app/data/session_store.dart';
+import 'package:carp_app/domain/account.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'helpers.dart';
 
@@ -15,6 +23,12 @@ Future<void> openDialog(WidgetTester tester) async {
   for (var i = 0; i < 5; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+/// A phone where Android's safe storage does not work.
+class BrokenStorage implements FlutterSecureStorage {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw PlatformException(code: 'KeyStoreException');
 }
 
 void main() {
@@ -261,6 +275,44 @@ void main() {
     expect(backend.logins.where((login) => login.$1 == 'stranger'), isNotEmpty);
     expect(backend.bodiesOf('POST /auth/logout'), hasLength(1), reason: 'the old login ends on the old server');
     expect(await const FlutterSecureStorage().readAll(), isEmpty);
+  });
+
+  testWidgets('a late answer to the last user does not touch the next one', (tester) async {
+    final late = Completer<http.Response>();
+    final api = ApiClient(baseUrl: 'http://test:3000', client: MockClient((_) => late.future))..token = 'first';
+    var logouts = 0;
+    api.onLoginExpired = () => logouts++;
+    final answer = api.get('/rides');
+    api.token = 'second';
+    late.complete(http.Response('{"error": {"code": "NOT_LOGGED_IN", "message": "Please log in again."}}', 401));
+    await expectLater(answer, throwsA(isA<ApiException>()));
+    expect(logouts, 0);
+
+    final app = await startApp(tester, Backend({}), role: 'rider');
+    await app.updateUser({'user': {...user('driver'), 'id': 2}});
+    expect(app.user!.id, 1);
+  });
+
+  test('a late answer from the last address says nothing about the new one', () async {
+    final late = Completer<void>();
+    final said = <bool>[];
+    final client = MockClient((_) async {
+      await late.future;
+      throw http.ClientException('No route to host');
+    });
+    final api = ApiClient(baseUrl: 'http://home:3000', client: client)..onConnection = said.add;
+    final answer = api.get('/config');
+    api.baseUrl = 'https://university.example';
+    late.complete();
+    await expectLater(answer, throwsA(isA<ApiException>()));
+    expect(said, isEmpty);
+  });
+
+  test('a phone that cannot store the login safely can still log in and out', () async {
+    final store = SessionStore(BrokenStorage());
+    await store.save('token', AppUser.fromJson(user('rider')));
+    await store.clear();
+    expect(await store.read(), isNull);
   });
 
   testWidgets('a tap on "New request" opens the requests', (tester) async {

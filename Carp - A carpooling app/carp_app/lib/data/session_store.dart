@@ -4,9 +4,12 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../domain/account.dart';
 
-/// Keeps the login on the phone, encrypted, so the user stays logged in.
+/// Keeps the login on the phone, encrypted, so the user stays logged in. On a phone that
+/// can't do that, Carp works too: the user only has to log in again at the next start.
 class SessionStore {
-  static const _storage = FlutterSecureStorage();
+  const SessionStore([this._storage = const FlutterSecureStorage()]);
+
+  final FlutterSecureStorage _storage;
   static const _key = 'carp.login';
 
   /// The saved token and user, or null if nobody is logged in.
@@ -22,7 +25,15 @@ class SessionStore {
   }
 
   Future<void> save(String token, AppUser user) =>
-      _storage.write(key: _key, value: jsonEncode({'token': token, 'user': user.toJson()}));
+      _try(() => _storage.write(key: _key, value: jsonEncode({'token': token, 'user': user.toJson()})));
 
-  Future<void> clear() => _storage.delete(key: _key);
+  Future<void> clear() => _try(() => _storage.delete(key: _key));
+
+  Future<void> _try(Future<void> Function() action) async {
+    try {
+      await action();
+    } on Exception {
+      // Android's safe storage has a problem on this phone.
+    }
+  }
 }

@@ -58,9 +58,15 @@ class ApiClient {
     Map<String, dynamic>? body,
     Duration? timeout,
   }) async {
+    final (server, login) = (baseUrl, token);
+    // A late answer from the address before says nothing about the one that is used now.
+    void tell({required bool isOnline}) {
+      if (server == baseUrl) onConnection?.call(isOnline);
+    }
+
     final request = http.Request(method, Uri.parse('$baseUrl$path').replace(queryParameters: query));
     request.headers['Accept'] = 'application/json';
-    if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    if (login != null) request.headers['Authorization'] = 'Bearer $login';
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
@@ -73,24 +79,25 @@ class ApiClient {
           .then(http.Response.fromStream)
           .timeout(timeout ?? const Duration(seconds: 15));
     } on TimeoutException {
-      onConnection?.call(false);
+      tell(isOnline: false);
       throw const ApiException('The server is taking too long. Please try again.', code: 'TIMEOUT');
     } on Exception {
-      onConnection?.call(false);
+      tell(isOnline: false);
       throw const ApiException("Can't reach the server. Is the PC on, and are you online?", code: 'OFFLINE');
     }
 
     final json = _decode(response);
     final error = json?['error'];
     final isOurs = response.statusCode < 400 ? json != null : error is Map<String, dynamic>;
-    onConnection?.call(isOurs);
+    tell(isOnline: isOurs);
     if (response.statusCode < 400 && json != null) return json;
 
     if (error is! Map<String, dynamic>) {
       // Not from our backend: usually the internet tunnel saying that the PC is gone.
       throw const ApiException("The server didn't answer correctly. Is start.cmd running on the PC?", code: 'OFFLINE');
     }
-    if (response.statusCode == 401 && token != null) onLoginExpired?.call();
+    // The same for the login: another user may be logged in by now.
+    if (response.statusCode == 401 && login != null && login == token) onLoginExpired?.call();
     throw ApiException(error['message'] as String, code: error['code'] as String, details: error);
   }
 

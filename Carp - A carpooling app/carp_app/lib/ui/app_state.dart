@@ -43,7 +43,7 @@ class AppState extends ChangeNotifier {
 
   /// Only for drivers. HomeShell keeps it going.
   late final sharing = LocationSharing(api);
-  final _session = SessionStore();
+  final _session = const SessionStore();
 
   /// Lets the app close open pages after logging in or out.
   final navigator = GlobalKey<NavigatorState>();
@@ -191,8 +191,9 @@ class AppState extends ChangeNotifier {
 
   /// Takes over a changed profile from an answer like { "user": {...} }.
   Future<void> updateUser(Map<String, dynamic> answer) async {
-    if (user == null) return; // logged out in the meantime
-    user = AppUser.fromJson(answer['user'] as Map<String, dynamic>);
+    final changed = AppUser.fromJson(answer['user'] as Map<String, dynamic>);
+    if (changed.id != user?.id) return; // logged out in the meantime, or somebody else is logged in
+    user = changed;
     notifyListeners();
     await _session.save(api.token!, user!);
   }

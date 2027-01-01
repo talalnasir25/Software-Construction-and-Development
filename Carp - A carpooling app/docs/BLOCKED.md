@@ -4,6 +4,8 @@ What could not be finished during the night of 31 December 2026, and what it nee
 
 ## 1. The internet address (Cloudflare tunnel)
 
+**It works since 1 January 2027:** 9 of 9 checks passed over it. Cloudflare promises nothing for this free service, so the notes from the night before stay here in case it fails again.
+
 **Problem:** `start.cmd internet` gets an address from Cloudflare, but the address does not work. Cloudflare's own name servers say that it does not exist, and opening it gives their "Error 1016". The connection from this PC to Cloudflare is fine, and their status page shows no matching problem.
 
 **What I tried:** eleven tunnels between 2:47 and 5:31 AM, with the newest version of their program and an older one, both connection types (QUIC and HTTP/2), over IPv4 and IPv6, waiting up to 4 minutes. None became reachable.
@@ -32,7 +34,7 @@ Both are built, but they need a Google account of yours, so I could not try them
 
 ## 4. Must do before the lab terminal: the last tests
 
-Security, performance and reliability tests with a report. The development is finished, so they come next.
+The security, performance and reliability tests are written and pass. What is left is in step 20 of [PROGRESS.md](PROGRESS.md).
 
 ## 5. Optional: a cloud AI as backup
 
